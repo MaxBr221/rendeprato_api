@@ -1,0 +1,35 @@
+package br.com.rendeprato.api.planner;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+
+public record PlanSimulationRequest(
+        @Schema(description = "Orcamento semanal maximo em Reais (R$)", example = "130.00")
+        @NotNull(message = "Informe o orcamento semanal em Reais")
+        @DecimalMin(value = "30.00", message = "O orcamento semanal minimo para simulacao e R$ 30,00")
+        @DecimalMax(value = "5000.00", message = "O orcamento semanal maximo suportado e R$ 5000,00")
+        BigDecimal weeklyBudgetBrl,
+
+        @Schema(description = "Objetivo principal do planejamento", example = "HIPERTROFIA")
+        @NotNull(message = "Informe o objetivo do planejamento")
+        GoalType goal,
+
+        @Schema(description = "Meta diaria opcional de proteinas em gramas", example = "120")
+        @Min(value = 30, message = "Meta proteica minima e 30g/dia")
+        @Max(value = 350, message = "Meta proteica maxima e 350g/dia")
+        Integer dailyProteinTargetGrams,
+
+        @Schema(description = "Tags de restricao para excluir alimentos (ex: lactose, gluten, carne, ovo, peixe, amendoim)")
+        List<String> excludedTags,
+
+        @Schema(description = "Mapa opcional de preco customizado por ID do alimento (foodId -> preco em R$)")
+        Map<Long, BigDecimal> customPricesBrl
+) {
+}

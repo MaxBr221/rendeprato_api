@@ -1,0 +1,280 @@
+# Backlog Oficial do Backend — RendePrato (`rendeprato-api`)
+
+> **Regra de execução:** este backlog deve ser executado **um item por vez**, somente quando solicitado via `/run BACK-XXX` (ex.: `/run BACK-001`). Nunca iniciar o próximo item automaticamente sem comando explícito.
+
+---
+
+## Base Já Entregue (`v0` — Ponto de Partida)
+
+- [x] **Estrutura base Spring Boot 3.4.3 + Java 21 + PostgreSQL 16 (Docker Compose) + Flyway + Springdoc OpenAPI**
+- [x] **Tabela inicial `foods` (`V1__create_foods_table.sql`) e carga inicial de 22 alimentos (`V2__seed_initial_foods.sql`)**
+- [x] **`GET /api/v1/foods`** e **`GET /api/v1/foods/best-protein-value`** (`FoodController`)
+- [x] **`POST /api/v1/planner/simulate`** com cálculo determinístico inicial em `BigDecimal` (`PlannerController` + `ShoppingBasketOptimizerService`)
+- [x] **Tratamento padronizado RFC 7807 `ProblemDetail`** (`GlobalExceptionHandler`) e CORS liberado para `http://localhost:5173`
+- [x] **Configuração base da Gemini API** (`pom.xml` com `com.google.genai:google-genai` e `GeminiProperties`)
+
+> Referência de produto e arquitetura: [`docs/PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md)
+
+---
+
+## Resumo Geral
+
+| ID | Título | Fase | Módulo | Depende de | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `BACK-001` | Carga completa da Tabela TACO (UNICAMP) | Fase 1 (MVP V1) | `food` | — | `PENDENTE` |
+| `BACK-002` | Tags clínicas e nutricionais ampliadas | Fase 1 (MVP V1) | `food` / `planner` | `BACK-001` | `PENDENTE` |
+| `BACK-003` | Autenticação e Cadastro de Usuários (JWT) | Fase 1 (MVP V1) | `auth` | — | `PENDENTE` |
+| `BACK-004` | Preços regionais salvos por usuário | Fase 1 (MVP V1) | `food` | `BACK-003` | `PENDENTE` |
+| `BACK-005` | Despensa ("O que já tenho em casa") | Fase 1 (MVP V1) | `planner` | `BACK-001` | `PENDENTE` |
+| `BACK-006` | Troca Econômica em 1 Clique | Fase 1 (MVP V1) | `planner` | `BACK-001` | `PENDENTE` |
+| `BACK-007` | Persistência de Cestas, Histórico e Modo Mercado | Fase 1 (MVP V1) | `plan` | `BACK-003`, `BACK-004` | `PENDENTE` |
+| `BACK-008` | Cardápio & Roteiro de Marmitas com Gemini | Fase 1 (MVP V1) | `recipe` | `BACK-007` | `PENDENTE` |
+| `BACK-009` | Leitor de Encarte de Supermercado com Gemini | Fase 2 (V1.1) | `flyer` | `BACK-001`, `BACK-003` | `PENDENTE` |
+| `BACK-010` | Suporte a múltiplas pessoas na casa (Família) | Fase 2 (V1.1) | `planner` | `BACK-006` | `PENDENTE` |
+| `BACK-011` | Compartilhamento & Exportação (Resumo / WhatsApp / PDF) | Fase 2 (V1.1) | `plan` | `BACK-007`, `BACK-008` | `PENDENTE` |
+| `BACK-012` | Rate Limiting e Proteção de Endpoints Públicos/IA | Fase 2 (V1.1) | `common` / `config` | `BACK-003`, `BACK-008` | `PENDENTE` |
+| `BACK-013` | Testes de Integração com PostgreSQL Real (Testcontainers) | Fase 2 (V1.1) | `test` | `BACK-007` | `PENDENTE` |
+| `BACK-014` | Gestão de Planos e Cota Gratuita vs. Pro | Fase 3 (V2) | `billing` | `BACK-003`, `BACK-009` | `PENDENTE` |
+| `BACK-015` | Gateway de Pagamento PIX + Cartão (Asaas / Mercado Pago) | Fase 3 (V2) | `billing` | `BACK-014` | `PENDENTE` |
+| `BACK-016` | Módulo Profissional B2B (Nutricionistas / Personais) | Fase 3 (V2) | `b2b` | `BACK-003`, `BACK-011`, `BACK-015` | `PENDENTE` |
+| `BACK-017` | LGPD, Auditoria e Observabilidade de Produção | Fase 3 (V2) | `common` / `ops` | `BACK-003` | `PENDENTE` |
+
+---
+
+## Fase 1 — Núcleo do Produto (MVP V1)
+
+### `BACK-001` — Carga completa da Tabela TACO (UNICAMP)
+- **Status:** `PENDENTE`
+- **Prioridade:** Alta
+- **Módulo:** `food`
+- **Depende de:** Nenhuma
+- **Refinamento recomendado:** Médio (definir formato do dataset TACO, mapeamento de unidades comerciais em gramas e preservação dos 22 itens iniciais já referenciados)
+- **Descrição:** Importar base real abrangente de alimentos brasileiros da Tabela TACO via migration/seed estruturado, com categorias (`FoodCategory`), setores de mercado (`MarketSection`), unidades comerciais realistas (`kg`, `dúzia`, `pacote 500g`, etc.) e preços médios de referência em `BigDecimal`.
+- **Critérios de aceite:**
+  - [ ] Migration Flyway (ou importador idempotente validado em startup/migration) expande o catálogo com alimentos reais da Tabela TACO sem quebrar os IDs/nomes existentes na `V2`.
+  - [ ] `GET /api/v1/foods` e `GET /api/v1/foods/best-protein-value` suportam paginação/filtro ou resposta consistente sem degradação.
+  - [ ] Valores nutricionais por 100g, `unitGrams > 0` e `defaultPriceBrl > 0` validados por testes automatizados.
+
+---
+
+### `BACK-002` — Tags clínicas e nutricionais ampliadas
+- **Status:** `PENDENTE`
+- **Prioridade:** Alta
+- **Módulo:** `food` / `planner`
+- **Depende de:** `BACK-001`
+- **Refinamento recomendado:** Médio (alinhar limites de sódio/açúcar educativo conforme aviso regulatório CFN em `PROJECT_CONTEXT.md`)
+- **Descrição:** Expandir `restriction_tags` e filtros no catálogo/planejador para contemplar também controle de **baixo sódio** (hipertensão) e **baixo açúcar** (diabetes), além de glúten, lactose, leite, carne, ovo, peixe e amendoim.
+- **Critérios de aceite:**
+  - [ ] Catálogo e filtros aceitam restrições padronizadas (ex.: `alto_sodio`, `acucar_adicionado`, `lactose`, `gluten`, `carne`, `ovo`, `peixe`, `amendoim`) e/ou filtro por tags em `GET /api/v1/foods`.
+  - [ ] `POST /api/v1/planner/simulate` respeita as novas exclusões e retorna aviso educativo adequado quando restrições combinadas reduzem muito o pool.
+  - [ ] Testes unitários e de integração validam combinações de restrições clínicas e alimentares.
+
+---
+
+### `BACK-003` — Autenticação e Cadastro de Usuários (`auth`)
+- **Status:** `PENDENTE`
+- **Prioridade:** Alta
+- **Módulo:** `auth`
+- **Depende de:** Nenhuma
+- **Refinamento recomendado:** Alto (rodar `grill-with-docs` + `to-spec` para definir JWT/refresh, regras de senha, endpoints anônimos liberados e tabela `users`)
+- **Descrição:** Adicionar Spring Security + JWT (access e refresh token), cadastro, login, endpoint de perfil autenticado e entidade `User` com preferências padrão (objetivo, restrições, orçamento semanal).
+- **Critérios de aceite:**
+  - [ ] Endpoints públicos de simulação inicial (`POST /api/v1/planner/simulate`, `GET /api/v1/foods/**`, `/swagger-ui.html`, `/v3/api-docs`, `/actuator/health`) permanecem acessíveis sem login (experiência sem atrito na V1).
+  - [ ] Cadastro, login, refresh token e leitura/atualização de perfil do usuário (`GET/PUT /api/v1/users/me`) funcionando com senha criptografada (`BCrypt`) e JWT stateless.
+  - [ ] Testes de integração cobrindo sucesso, credenciais inválidas (401/403 padronizados em `ProblemDetail`) e acesso autenticado.
+
+---
+
+### `BACK-004` — Preços regionais salvos por usuário (`food`)
+- **Status:** `PENDENTE`
+- **Prioridade:** Média-Alta
+- **Módulo:** `food`
+- **Depende de:** `BACK-003`
+- **Refinamento recomendado:** Baixo
+- **Descrição:** Persistir tabela de preços personalizados por usuário (`user_food_prices`), permitindo salvar ajustes de preço feitos no supermercado e aplicá-los automaticamente nas próximas simulações.
+- **Critérios de aceite:**
+  - [ ] Migration cria tabela `user_food_prices` vinculada a `users` e `foods`.
+  - [ ] Endpoints autenticados para listar, salvar/atualizar em lote e resetar preços customizados do usuário.
+  - [ ] Simulação do usuário autenticado considera automaticamente seus preços salvos (permitindo sobrescrita pontual via `customPricesBrl` no request).
+
+---
+
+### `BACK-005` — Despensa ("O que já tenho em casa")
+- **Status:** `PENDENTE`
+- **Prioridade:** Média-Alta
+- **Módulo:** `planner`
+- **Depende de:** `BACK-001`
+- **Refinamento recomendado:** Médio (decidir se entra via payload na simulação anônima + persistência para logado, e como calcula desconto nutricional/financeiro)
+- **Descrição:** Suporte no `planner` (e persistência opcional para usuários autenticados) para informar itens e quantidades já existentes em casa, abatendo da lista de compras e mantendo o balanceamento nutricional dentro do orçamento em `BigDecimal`.
+- **Critérios de aceite:**
+  - [ ] `PlanSimulationRequest` (ou extensão retrocompatível) aceita itens disponíveis na despensa (`foodId` + quantidade/gramas).
+  - [ ] Motor contabiliza macros/calorias dos itens da despensa na meta diária sem somar o custo deles no `estimatedTotalBrl` nem duplicar na lista de compras.
+  - [ ] Testes unitários e de integração garantem precisão financeira (`BigDecimal`) e nutricional.
+
+---
+
+### `BACK-006` — Troca Econômica em 1 Clique (`planner`)
+- **Status:** `PENDENTE`
+- **Prioridade:** Alta
+- **Módulo:** `planner`
+- **Depende de:** `BACK-001`
+- **Refinamento recomendado:** Médio (definir critério de equivalência por categoria/proteína e comportamento de bloqueio/substituição)
+- **Descrição:** Endpoint dedicado para sugerir substitutos nutricionais mais baratos ou equivalentes para um item específico da cesta e recalcular toda a cesta mantendo orçamento e metas em `BigDecimal`.
+- **Critérios de aceite:**
+  - [ ] Endpoint para listar alternativas compatíveis de um item da cesta (respeitando restrições `excludedTags` e mostrando impacto em `R$` e proteína).
+  - [ ] Endpoint para aplicar a troca recalculando totais da cesta e retornando a cesta atualizada sem estourar o `weeklyBudgetBrl`.
+  - [ ] Testes cobrindo troca bem-sucedida, restrições respeitadas e caso sem substituto mais barato.
+
+---
+
+### `BACK-007` — Persistência de Cestas, Histórico e Modo Mercado (`plan`)
+- **Status:** `PENDENTE`
+- **Prioridade:** Alta
+- **Módulo:** `plan`
+- **Depende de:** `BACK-003`, `BACK-004`
+- **Refinamento recomendado:** Médio (`to-spec` para modelar `weekly_plans`, `plan_items`, status de checklist e atualização de preço no mercado)
+- **Descrição:** Salvar planos semanais (`weekly_plans` + `plan_items`), histórico de semanas do usuário, marcação de itens já colocados no carrinho no Modo Mercado e edição de preço ao vivo vinculada ao plano salvo.
+- **Critérios de aceite:**
+  - [ ] Endpoints CRUD/fluxo para salvar uma simulação como plano semanal, listar histórico, abrir detalhes e duplicar/reabrir semana.
+  - [ ] Endpoints para marcar/desmarcar item comprado no carrinho e atualizar preço real de prateleira no plano salvo (recalculando totais com `BigDecimal`).
+  - [ ] Isolamento estrito por dono do plano (usuário A não acessa plano do usuário B).
+
+---
+
+### `BACK-008` — Cardápio & Roteiro de Marmitas com Gemini (`recipe`)
+- **Status:** `PENDENTE`
+- **Prioridade:** Alta
+- **Módulo:** `recipe`
+- **Depende de:** `BACK-007`
+- **Refinamento recomendado:** Alto (rodar `grill-with-docs` + `to-spec` para definir formato 7 dias vs. marmitas em lote, prompt estruturado e fallback/cache de Gemini)
+- **Descrição:** Integrar `com.google.genai:google-genai` (`gemini-3.8-flash`) para receber **estritamente** os itens e quantidades já calculados pelo Java e gerar cardápio brasileiro estruturado em JSON (refeições ou roteiro prático de marmitas), **sem jamais inventar preços ou calorias**.
+- **Critérios de aceite:**
+  - [ ] Cliente/serviço Gemini usando SDK oficial `com.google.genai:google-genai` com Structured Output JSON e timeout/tratamento de falha gracioso (`ProblemDetail`).
+  - [ ] Validação determinística garantindo que o cardápio gerado referencia apenas alimentos presentes na cesta calculada.
+  - [ ] Cardápio gerado pode ser persistido junto ao `weekly_plan` para evitar reprocessamento repetido de IA.
+  - [ ] Testes automatizados com mock/stub da camada de IA validando contrato, fallback e persistência.
+
+---
+
+## Fase 2 — Diferencial Viral, Escala e Robustez (V1.1)
+
+### `BACK-009` — Leitor de Encarte de Supermercado com Gemini (`flyer`)
+- **Status:** `PENDENTE`
+- **Prioridade:** Alta (diferencial competitivo)
+- **Módulo:** `flyer`
+- **Depende de:** `BACK-001`, `BACK-003`
+- **Refinamento recomendado:** Alto (`grill-with-docs` + `to-spec` para limite de tamanho/tipo de imagem, schema `{ produto, preco, unidade }` e matching com TACO)
+- **Descrição:** Endpoint para upload de foto de encarte/panfleto de supermercado; Gemini multimodal extrai `{ produto, preco, unidade }` em JSON estruturado, cruza com os alimentos do catálogo e gera preços promocionais aplicáveis na simulação da semana.
+- **Critérios de aceite:**
+  - [ ] Upload multipart validado (tipo de imagem e tamanho máximo) + extração multimodal via `google-genai`.
+  - [ ] Retorno estruturado com itens extraídos, sugestão de vínculo (`foodId`) e nível de confiança para revisão do usuário antes de simular.
+  - [ ] Integração com `customPricesBrl` / prioridade de promoção no motor de otimização.
+
+---
+
+### `BACK-010` — Suporte a múltiplas pessoas na casa (Família)
+- **Status:** `PENDENTE`
+- **Prioridade:** Média
+- **Módulo:** `planner`
+- **Depende de:** `BACK-006`
+- **Refinamento recomendado:** Alto (`grill-with-docs` para decidir como somar metas, perfis e consolidação de embalagens)
+- **Descrição:** Permitir simular uma cesta ajustada para N pessoas/perfis na mesma casa e lista de compras unificada, consolidando embalagens inteiras para reduzir sobras e desperdício.
+- **Critérios de aceite:**
+  - [ ] Request aceita quantidade de pessoas / perfis com metas e restrições combinadas.
+  - [ ] Cálculo consolidado em `BigDecimal` mantendo custo dentro do orçamento familiar total.
+  - [ ] Testes validam cenários de 1 pessoa, casal e família.
+
+---
+
+### `BACK-011` — Compartilhamento & Exportação (Resumo / WhatsApp / PDF)
+- **Status:** `PENDENTE`
+- **Prioridade:** Média
+- **Módulo:** `plan`
+- **Depende de:** `BACK-007`, `BACK-008`
+- **Refinamento recomendado:** Baixo
+- **Descrição:** Gerar snapshot/link público resumido da cesta (*"Minha semana com Xg proteína/dia gastando R$ Y"*) e exportação formatada para WhatsApp/PDF, sempre incluindo o aviso educativo CFN.
+- **Critérios de aceite:**
+  - [ ] Endpoint para gerar/consultar resumo compartilhável por token público (sem expor dados pessoais sensíveis do usuário).
+  - [ ] Endpoint/helper gerando resumo pronto para WhatsApp e/ou PDF da lista por setor + cardápio.
+
+---
+
+### `BACK-012` — Rate Limiting e Proteção de Endpoints Públicos/IA
+- **Status:** `PENDENTE`
+- **Prioridade:** Alta antes de abrir tráfego público
+- **Módulo:** `common` / `config`
+- **Depende de:** `BACK-003`, `BACK-008`
+- **Refinamento recomendado:** Médio
+- **Descrição:** Proteger simulação anônima e endpoints que consomem Gemini API contra abuso e estouro de custo (limites por IP e por usuário autenticado).
+- **Critérios de aceite:**
+  - [ ] Limite configurável por rota pública e rota de IA retornando HTTP `429` em formato `ProblemDetail`.
+  - [ ] Testes automatizados validam bloqueio após exceder cota e liberação normal dentro do limite.
+
+---
+
+### `BACK-013` — Testes de Integração com PostgreSQL Real (Testcontainers)
+- **Status:** `PENDENTE`
+- **Prioridade:** Média
+- **Módulo:** `test`
+- **Depende de:** `BACK-007`
+- **Refinamento recomendado:** Baixo
+- **Descrição:** Complementar testes em H2 com suíte usando Testcontainers PostgreSQL garantindo fidelidade total das migrations Flyway, constraints e queries nativas.
+- **Critérios de aceite:**
+  - [ ] Perfil/base de teste com Testcontainers rodando PostgreSQL 16 (mesma versão do `docker-compose.yml`).
+  - [ ] Fluxos críticos de migration + repositório + controller validados contra Postgres real.
+
+---
+
+## Fase 3 — Monetização SaaS, B2B e Produção (V2)
+
+### `BACK-014` — Gestão de Planos e Cota Gratuita vs. Pro (`billing`)
+- **Status:** `PENDENTE`
+- **Prioridade:** Média (V2)
+- **Módulo:** `billing`
+- **Depende de:** `BACK-003`, `BACK-009`
+- **Refinamento recomendado:** Alto (`grill-with-docs` + `to-spec` para regras exatas de limite gratuito vs. Pro e período de carência)
+- **Descrição:** Regras de controle de cota mensal no plano Gratuito (ex.: 1 geração completa grátis com card compartilhável) e liberação ilimitada (encarte semanal, despensa, histórico ilimitado) para assinantes Pro.
+- **Critérios de aceite:**
+  - [ ] Entidade de assinatura/plano e contagem de uso mensal por usuário.
+  - [ ] Bloqueio claro com código de erro específico (`402`/`403` `ProblemDetail`) ao atingir cota do plano gratuito em recursos Pro.
+
+---
+
+### `BACK-015` — Gateway de Pagamento PIX + Cartão (Asaas / Mercado Pago)
+- **Status:** `PENDENTE`
+- **Prioridade:** Média (V2)
+- **Módulo:** `billing`
+- **Depende de:** `BACK-014`
+- **Refinamento recomendado:** Alto (`grill-with-docs` + `to-spec` para escolher Asaas vs. Mercado Pago, assinatura recorrente, idempotência e validação de assinatura de webhook)
+- **Descrição:** Checkout de assinatura B2C (R$ 19,90/mês ou R$ 149/ano), webhooks idempotentes de confirmação/falha/cancelamento e atualização automática do plano do usuário.
+- **Critérios de aceite:**
+  - [ ] Criação de cobrança/assinatura PIX e cartão desacoplada por interface de gateway.
+  - [ ] Endpoint de webhook validando assinatura/segredo do provedor e processando eventos de forma idempotente.
+  - [ ] Testes automatizados simulando aprovação, falha e cancelamento.
+
+---
+
+### `BACK-016` — Módulo Profissional B2B (Nutricionistas / Personais)
+- **Status:** `PENDENTE`
+- **Prioridade:** Média-Baixa (V2)
+- **Módulo:** `b2b`
+- **Depende de:** `BACK-003`, `BACK-011`, `BACK-015`
+- **Refinamento recomendado:** Alto (`grill-with-docs` + `to-spec`)
+- **Descrição:** Perfis profissionais, carteira de pacientes/clientes, geração de listas econômicas personalizadas dentro do orçamento do paciente e customização de marca/logo no link/PDF compartilhado.
+- **Critérios de aceite:**
+  - [ ] Papel `PROFESSIONAL` com gestão isolada dos próprios pacientes e planos atribuídos.
+  - [ ] Suporte a nome comercial/logo no payload de compartilhamento/exportação.
+
+---
+
+### `BACK-017` — LGPD, Auditoria e Observabilidade de Produção
+- **Status:** `PENDENTE`
+- **Prioridade:** Alta antes de lançamento comercial
+- **Módulo:** `common` / `ops`
+- **Depende de:** `BACK-003`
+- **Refinamento recomendado:** Médio
+- **Descrição:** Logs estruturados sem vazamento de segredos/dados sensíveis, métricas de latência e custo de chamadas Gemini, endpoints LGPD de exportação/exclusão de conta e Dockerfile + CI/CD de produção.
+- **Critérios de aceite:**
+  - [ ] Endpoints de exportação e exclusão/anonimização de dados do usuário autenticado (LGPD).
+  - [ ] Dockerfile multi-stage + workflow CI executando `mvn test` e build limpo.
+  - [ ] Métricas Actuator e logs estruturados configurados sem expor `GEMINI_API_KEY` ou credenciais.

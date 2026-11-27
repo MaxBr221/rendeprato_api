@@ -1,0 +1,17 @@
+package br.com.rendeprato.api.planner;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+public record PlanSimulationResponse(
+        GoalType goal,
+        BigDecimal weeklyBudgetBrl,
+        BigDecimal estimatedTotalBrl,
+        BigDecimal remainingBudgetBrl,
+        Integer targetDailyProteinGrams,
+        BigDecimal estimatedDailyProteinGrams,
+        BigDecimal estimatedDailyCalories,
+        List<ShoppingBasketItemResponse> shoppingList,
+        List<String> notes
+) {
+}
