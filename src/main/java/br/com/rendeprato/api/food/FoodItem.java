@@ -11,7 +11,12 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Alimento catalogado com valores nutricionais por 100g e preco de referencia por unidade de compra.
@@ -63,6 +68,9 @@ public class FoodItem {
 
     @Column(name = "restriction_tags", nullable = false, length = 255)
     private String restrictionTags = "";
+
+    @Column(name = "taco_code")
+    private Integer tacoCode;
 
     @Column(nullable = false)
     private boolean active = true;
@@ -123,14 +131,39 @@ public class FoodItem {
         return kcalInUnit().divide(defaultPriceBrl, 2, RoundingMode.HALF_UP);
     }
 
+    public static Set<String> normalizeTags(Collection<String> rawTags) {
+        if (rawTags == null || rawTags.isEmpty()) {
+            return Set.of();
+        }
+        return rawTags.stream()
+                .flatMap(FoodItem::parseTagStream)
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
+    public static List<FoodItem> excludeRestricted(List<FoodItem> items, Collection<String> excludedTags) {
+        Set<String> normalizedExclusions = normalizeTags(excludedTags);
+        if (normalizedExclusions.isEmpty()) {
+            return items;
+        }
+        return items.stream()
+                .filter(item -> !item.matchesAnyExclusion(normalizedExclusions))
+                .toList();
+    }
+
     public boolean matchesAnyExclusion(Set<String> excludedTags) {
-        if (excludedTags == null || excludedTags.isEmpty() || restrictionTags == null || restrictionTags.isBlank()) {
+        if (excludedTags == null || excludedTags.isEmpty()) {
             return false;
         }
-        return Arrays.stream(restrictionTags.split(","))
-                .map(tag -> tag.trim().toLowerCase())
-                .filter(tag -> !tag.isEmpty())
-                .anyMatch(excludedTags::contains);
+        return parseTagStream(restrictionTags).anyMatch(excludedTags::contains);
+    }
+
+    private static Stream<String> parseTagStream(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return Stream.empty();
+        }
+        return Arrays.stream(raw.split(","))
+                .map(tag -> tag.trim().toLowerCase(Locale.ROOT))
+                .filter(tag -> !tag.isEmpty());
     }
 
     public Long getId() {
@@ -183,6 +216,10 @@ public class FoodItem {
 
     public String getRestrictionTags() {
         return restrictionTags;
+    }
+
+    public Integer getTacoCode() {
+        return tacoCode;
     }
 
     public boolean isActive() {

@@ -26,7 +26,7 @@ public record PlanSimulationRequest(
         @Max(value = 350, message = "Meta proteica maxima e 350g/dia")
         Integer dailyProteinTargetGrams,
 
-        @Schema(description = "Tags de restricao para excluir alimentos (ex: lactose, gluten, carne, ovo, peixe, amendoim)")
+        @Schema(description = "Tags de restricao para excluir alimentos (ex: lactose, gluten, carne, ovo, peixe, amendoim, leite, alto_sodio, alto_indice_glicemico, acucar_adicionado)")
         List<String> excludedTags,
 
         @Schema(description = "Mapa opcional de preco customizado por ID do alimento (foodId -> preco em R$)")

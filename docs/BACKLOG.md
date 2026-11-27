@@ -21,9 +21,9 @@
 
 | ID | Título | Fase | Módulo | Depende de | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `BACK-001` | Carga completa da Tabela TACO (UNICAMP) | Fase 1 (MVP V1) | `food` | — | `PENDENTE` |
-| `BACK-002` | Tags clínicas e nutricionais ampliadas | Fase 1 (MVP V1) | `food` / `planner` | `BACK-001` | `PENDENTE` |
-| `BACK-003` | Autenticação e Cadastro de Usuários (JWT) | Fase 1 (MVP V1) | `auth` | — | `PENDENTE` |
+| `BACK-001` | Carga completa da Tabela TACO (UNICAMP) | Fase 1 (MVP V1) | `food` | — | `CONCLUIDO` |
+| `BACK-002` | Tags clínicas e nutricionais ampliadas | Fase 1 (MVP V1) | `food` / `planner` | `BACK-001` | `CONCLUIDO` |
+| `BACK-003` | Autenticação e Cadastro de Usuários (JWT) | Fase 1 (MVP V1) | `auth` | — | `CONCLUIDO` |
 | `BACK-004` | Preços regionais salvos por usuário | Fase 1 (MVP V1) | `food` | `BACK-003` | `PENDENTE` |
 | `BACK-005` | Despensa ("O que já tenho em casa") | Fase 1 (MVP V1) | `planner` | `BACK-001` | `PENDENTE` |
 | `BACK-006` | Troca Econômica em 1 Clique | Fase 1 (MVP V1) | `planner` | `BACK-001` | `PENDENTE` |
@@ -44,44 +44,47 @@
 ## Fase 1 — Núcleo do Produto (MVP V1)
 
 ### `BACK-001` — Carga completa da Tabela TACO (UNICAMP)
-- **Status:** `PENDENTE`
+- **Status:** `CONCLUIDO`
+- **Concluído em:** 2026-11-27 — 597 registros oficiais em `taco_foods` (`GET /api/v1/taco`, paginado, com `q` e `category`); catálogo comprável expandido de 22 para 113 itens vinculados à TACO (`taco_code`) via migrations `V3`/`V4`; filtros `?q=` e `?limit=` em `/api/v1/foods`; ADR-0001, `GLOSSARY.md` e spec em `.scratch/back-001-tabela-taco/`. `mvn test`: 15/15 verdes.
 - **Prioridade:** Alta
 - **Módulo:** `food`
 - **Depende de:** Nenhuma
 - **Refinamento recomendado:** Médio (definir formato do dataset TACO, mapeamento de unidades comerciais em gramas e preservação dos 22 itens iniciais já referenciados)
 - **Descrição:** Importar base real abrangente de alimentos brasileiros da Tabela TACO via migration/seed estruturado, com categorias (`FoodCategory`), setores de mercado (`MarketSection`), unidades comerciais realistas (`kg`, `dúzia`, `pacote 500g`, etc.) e preços médios de referência em `BigDecimal`.
 - **Critérios de aceite:**
-  - [ ] Migration Flyway (ou importador idempotente validado em startup/migration) expande o catálogo com alimentos reais da Tabela TACO sem quebrar os IDs/nomes existentes na `V2`.
-  - [ ] `GET /api/v1/foods` e `GET /api/v1/foods/best-protein-value` suportam paginação/filtro ou resposta consistente sem degradação.
-  - [ ] Valores nutricionais por 100g, `unitGrams > 0` e `defaultPriceBrl > 0` validados por testes automatizados.
+  - [x] Migration Flyway (ou importador idempotente validado em startup/migration) expande o catálogo com alimentos reais da Tabela TACO sem quebrar os IDs/nomes existentes na `V2`.
+  - [x] `GET /api/v1/foods` e `GET /api/v1/foods/best-protein-value` suportam paginação/filtro ou resposta consistente sem degradação.
+  - [x] Valores nutricionais por 100g, `unitGrams > 0` e `defaultPriceBrl > 0` validados por testes automatizados.
 
 ---
 
 ### `BACK-002` — Tags clínicas e nutricionais ampliadas
-- **Status:** `PENDENTE`
+- **Status:** `CONCLUIDO`
+- **Concluído em:** 2026-11-27 — Migration `V5__add_nutritional_restriction_tags.sql` aplicando `alto_sodio` (corte `>= 250 mg/100g` na TACO) e `alto_indice_glicemico` sobre o catálogo, suporte uniforme a `acucar_adicionado`, filtro `?excludedTags=` em `GET /api/v1/foods`, normalização compartilhada em `FoodItem`, alerta educativo de catálogo reduzido em `ShoppingBasketOptimizerService`, `GLOSSARY.md` atualizado e spec em `.scratch/back-002-tags-clinicas/`. `mvn test`: 21/21 verdes.
 - **Prioridade:** Alta
 - **Módulo:** `food` / `planner`
 - **Depende de:** `BACK-001`
 - **Refinamento recomendado:** Médio (alinhar limites de sódio/açúcar educativo conforme aviso regulatório CFN em `PROJECT_CONTEXT.md`)
 - **Descrição:** Expandir `restriction_tags` e filtros no catálogo/planejador para contemplar também controle de **baixo sódio** (hipertensão) e **baixo açúcar** (diabetes), além de glúten, lactose, leite, carne, ovo, peixe e amendoim.
 - **Critérios de aceite:**
-  - [ ] Catálogo e filtros aceitam restrições padronizadas (ex.: `alto_sodio`, `acucar_adicionado`, `lactose`, `gluten`, `carne`, `ovo`, `peixe`, `amendoim`) e/ou filtro por tags em `GET /api/v1/foods`.
-  - [ ] `POST /api/v1/planner/simulate` respeita as novas exclusões e retorna aviso educativo adequado quando restrições combinadas reduzem muito o pool.
-  - [ ] Testes unitários e de integração validam combinações de restrições clínicas e alimentares.
+  - [x] Catálogo e filtros aceitam restrições padronizadas (ex.: `alto_sodio`, `acucar_adicionado`, `lactose`, `gluten`, `carne`, `ovo`, `peixe`, `amendoim`) e/ou filtro por tags em `GET /api/v1/foods`.
+  - [x] `POST /api/v1/planner/simulate` respeita as novas exclusões e retorna aviso educativo adequado quando restrições combinadas reduzem muito o pool.
+  - [x] Testes unitários e de integração validam combinações de restrições clínicas e alimentares.
 
 ---
 
 ### `BACK-003` — Autenticação e Cadastro de Usuários (`auth`)
-- **Status:** `PENDENTE`
+- **Status:** `CONCLUIDO`
+- **Concluído em:** 2026-11-27
 - **Prioridade:** Alta
 - **Módulo:** `auth`
 - **Depende de:** Nenhuma
 - **Refinamento recomendado:** Alto (rodar `grill-with-docs` + `to-spec` para definir JWT/refresh, regras de senha, endpoints anônimos liberados e tabela `users`)
 - **Descrição:** Adicionar Spring Security + JWT (access e refresh token), cadastro, login, endpoint de perfil autenticado e entidade `User` com preferências padrão (objetivo, restrições, orçamento semanal).
 - **Critérios de aceite:**
-  - [ ] Endpoints públicos de simulação inicial (`POST /api/v1/planner/simulate`, `GET /api/v1/foods/**`, `/swagger-ui.html`, `/v3/api-docs`, `/actuator/health`) permanecem acessíveis sem login (experiência sem atrito na V1).
-  - [ ] Cadastro, login, refresh token e leitura/atualização de perfil do usuário (`GET/PUT /api/v1/users/me`) funcionando com senha criptografada (`BCrypt`) e JWT stateless.
-  - [ ] Testes de integração cobrindo sucesso, credenciais inválidas (401/403 padronizados em `ProblemDetail`) e acesso autenticado.
+  - [x] Endpoints públicos de simulação inicial (`POST /api/v1/planner/simulate`, `GET /api/v1/foods/**`, `/swagger-ui.html`, `/v3/api-docs`, `/actuator/health`) permanecem acessíveis sem login (experiência sem atrito na V1).
+  - [x] Cadastro, login, refresh token e leitura/atualização de perfil do usuário (`GET/PUT /api/v1/users/me`) funcionando com senha criptografada (`BCrypt`) e JWT stateless.
+  - [x] Testes de integração cobrindo sucesso, credenciais inválidas (401/403 padronizados em `ProblemDetail`) e acesso autenticado.
 
 ---
 

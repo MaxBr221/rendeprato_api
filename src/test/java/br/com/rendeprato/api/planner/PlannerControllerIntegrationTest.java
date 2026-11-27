@@ -1,7 +1,11 @@
 package br.com.rendeprato.api.planner;
 
 import static org.hamcrest.Matchers.greaterThan;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -65,5 +69,31 @@ class PlannerControllerIntegrationTest {
                         .content(payload))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.title").value("Erro de validacao"));
+    }
+
+    @Test
+    void shouldSimulateBasketExcludingNutritionalRestrictionTagsAndEmitEducationalWarning() throws Exception {
+        String payload = """
+                {
+                  "weeklyBudgetBrl": 140.00,
+                  "goal": "ECONOMIA_SAUDAVEL",
+                  "dailyProteinTargetGrams": 90,
+                  "excludedTags": ["carne", "peixe", "ovo", "lactose", "gluten", "alto_sodio", "alto_indice_glicemico", "acucar_adicionado"]
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/planner/simulate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shoppingList[*].name", hasItem("Proteína de soja texturizada")))
+                .andExpect(jsonPath("$.shoppingList[*].name", not(hasItems(
+                        "Peito de frango sem pele",
+                        "Sardinha em lata drenada",
+                        "Ovo de galinha inteiro",
+                        "Queijo muçarela fatiado",
+                        "Aveia em flocos",
+                        "Arroz branco tipo 1 cru"))))
+                .andExpect(jsonPath("$.notes", hasItem(containsString("restricoes combinadas"))));
     }
 }

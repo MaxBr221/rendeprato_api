@@ -82,6 +82,83 @@ class ShoppingBasketOptimizerServiceTest {
                 .hasMessageContaining("maior que zero");
     }
 
+    @Test
+    void shouldExcludeNutritionalRestrictionTagsWhileMeetingBudgetAndProteinGoal() {
+        List<FoodItem> restrictedCatalog = nutritionalRestrictionCatalog();
+        when(foodRepository.findByActiveTrueOrderByNameAsc()).thenReturn(restrictedCatalog);
+
+        PlanSimulationRequest request = new PlanSimulationRequest(
+                new BigDecimal("100.00"),
+                GoalType.ECONOMIA_SAUDAVEL,
+                80,
+                List.of("alto_sodio", "alto_indice_glicemico", "acucar_adicionado"),
+                null);
+
+        PlanSimulationResponse response = service.simulate(request);
+
+        assertThat(response.estimatedTotalBrl()).isLessThanOrEqualTo(new BigDecimal("100.00"));
+        assertThat(response.estimatedDailyProteinGrams()).isPositive();
+        assertThat(response.shoppingList())
+                .extracting(ShoppingBasketItemResponse::foodId)
+                .doesNotContain(1L, 3L, 5L)
+                .contains(2L, 4L);
+    }
+
+    @Test
+    void shouldIncludeEducationalWarningWhenCombinedRestrictionsNarrowCatalog() {
+        when(foodRepository.findByActiveTrueOrderByNameAsc()).thenReturn(nutritionalRestrictionCatalog());
+
+        PlanSimulationRequest request = new PlanSimulationRequest(
+                new BigDecimal("100.00"),
+                GoalType.ECONOMIA_SAUDAVEL,
+                80,
+                List.of("alto_sodio", "alto_indice_glicemico", "acucar_adicionado"),
+                null);
+
+        PlanSimulationResponse response = service.simulate(request);
+
+        assertThat(response.notes())
+                .anyMatch(note -> note.contains("restricoes combinadas") && note.contains("nutricionista"));
+    }
+
+    @Test
+    void shouldThrowBusinessRuleExceptionWhenCombinedRestrictionsExcludeAllFoods() {
+        when(foodRepository.findByActiveTrueOrderByNameAsc()).thenReturn(List.of(
+                food(1L, "Sardinha em lata drenada", FoodCategory.PROTEINA, MarketSection.MERCEARIA,
+                        "285", "15.9", "0", "24.0", "0", "lata 125g", 125, "5.90", "peixe,alto_sodio"),
+                food(2L, "Macarrao comum", FoodCategory.CARBOIDRATO, MarketSection.MERCEARIA,
+                        "371", "10.0", "77.9", "1.3", "2.9", "500g", 500, "4.49", "gluten,alto_indice_glicemico")));
+
+        PlanSimulationRequest request = new PlanSimulationRequest(
+                new BigDecimal("100.00"),
+                GoalType.ECONOMIA_SAUDAVEL,
+                80,
+                List.of("alto_sodio", "alto_indice_glicemico"),
+                null);
+
+        assertThatThrownBy(() -> service.simulate(request))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("Nenhum alimento ativo atende aos filtros");
+    }
+
+    private List<FoodItem> nutritionalRestrictionCatalog() {
+        return List.of(
+                food(1L, "Sardinha em lata drenada", FoodCategory.PROTEINA, MarketSection.MERCEARIA,
+                        "285", "15.9", "0", "24.0", "0", "lata 125g", 125, "5.90", "peixe,alto_sodio"),
+                food(2L, "Peito de frango sem pele", FoodCategory.PROTEINA, MarketSection.ACOUGUE_OVOS,
+                        "119", "21.5", "0", "3.0", "0", "1 kg", 1000, "21.90", "carne"),
+                food(3L, "Arroz branco tipo 1 cru", FoodCategory.CARBOIDRATO, MarketSection.MERCEARIA,
+                        "358", "7.2", "78.8", "0.3", "1.6", "1 kg", 1000, "6.49", "alto_indice_glicemico"),
+                food(4L, "Arroz integral cru", FoodCategory.CARBOIDRATO, MarketSection.MERCEARIA,
+                        "360", "7.3", "77.5", "1.9", "4.8", "1 kg", 1000, "7.99", ""),
+                food(5L, "Bebida achocolatada", FoodCategory.PROTEINA, MarketSection.LATICINIOS,
+                        "83", "2.1", "14.2", "2.2", "0.5", "1 L", 1000, "6.90", "lactose,acucar_adicionado"),
+                food(6L, "Feijao carioca cru", FoodCategory.LEGUMINOSA, MarketSection.MERCEARIA,
+                        "329", "20.0", "61.2", "1.3", "18.4", "1 kg", 1000, "7.90", ""),
+                food(7L, "Cenoura", FoodCategory.VEGETAL, MarketSection.HORTIFRUTI,
+                        "34", "1.3", "7.7", "0.2", "3.2", "1 kg", 1000, "4.99", ""));
+    }
+
     private List<FoodItem> sampleCatalog() {
         return List.of(
                 food(1L, "Peito de frango", FoodCategory.PROTEINA, MarketSection.ACOUGUE_OVOS,

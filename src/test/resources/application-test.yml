@@ -12,3 +12,10 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+
+rendeprato:
+  security:
+    jwt:
+      secret: test-only-rendeprato-jwt-secret-key-with-at-least-32-bytes
+      access-token-expiration: 15m
+      refresh-token-expiration: 7d

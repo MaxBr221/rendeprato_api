@@ -1,8 +1,10 @@
 package br.com.rendeprato.api.common;
 
+import jakarta.validation.ConstraintViolationException;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -12,9 +14,25 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessRuleException.class)
     public ProblemDetail handleBusinessRule(BusinessRuleException ex) {
-        ProblemDetail detail = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());
-        detail.setTitle("Regra de negocio nao atendida");
-        return detail;
+        return buildProblemDetail(HttpStatus.UNPROCESSABLE_ENTITY, "Regra de negocio nao atendida", ex.getMessage());
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    public ProblemDetail handleConflict(ConflictException ex) {
+        return buildProblemDetail(HttpStatus.CONFLICT, "Conflito de cadastro", ex.getMessage());
+    }
+
+    @ExceptionHandler(UnauthorizedException.class)
+    public ProblemDetail handleUnauthorized(UnauthorizedException ex) {
+        return buildProblemDetail(HttpStatus.UNAUTHORIZED, "Nao autenticado", ex.getMessage());
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ProblemDetail handleUnreadableMessage(HttpMessageNotReadableException ex) {
+        return buildProblemDetail(
+                HttpStatus.BAD_REQUEST,
+                "Erro de validacao",
+                "Corpo da requisicao invalido ou malformado.");
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -23,11 +41,30 @@ public class GlobalExceptionHandler {
                 .map(err -> err.getField() + ": " + err.getDefaultMessage())
                 .toList();
 
-        ProblemDetail detail = ProblemDetail.forStatusAndDetail(
+        return validationProblemDetail(errors);
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ProblemDetail handleConstraintViolation(ConstraintViolationException ex) {
+        List<String> errors = ex.getConstraintViolations().stream()
+                .map(v -> v.getPropertyPath() + ": " + v.getMessage())
+                .toList();
+
+        return validationProblemDetail(errors);
+    }
+
+    private ProblemDetail validationProblemDetail(List<String> errors) {
+        ProblemDetail detail = buildProblemDetail(
                 HttpStatus.BAD_REQUEST,
+                "Erro de validacao",
                 "Dados invalidos na requisicao.");
-        detail.setTitle("Erro de validacao");
         detail.setProperty("errors", errors);
+        return detail;
+    }
+
+    private ProblemDetail buildProblemDetail(HttpStatus status, String title, String message) {
+        ProblemDetail detail = ProblemDetail.forStatusAndDetail(status, message);
+        detail.setTitle(title);
         return detail;
     }
 }

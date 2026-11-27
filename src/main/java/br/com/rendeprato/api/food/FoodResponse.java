@@ -6,6 +6,7 @@ import java.util.List;
 
 public record FoodResponse(
         Long id,
+        Integer tacoCode,
         String name,
         FoodCategory category,
         MarketSection marketSection,
@@ -30,6 +31,7 @@ public record FoodResponse(
 
         return new FoodResponse(
                 item.getId(),
+                item.getTacoCode(),
                 item.getName(),
                 item.getCategory(),
                 item.getMarketSection(),

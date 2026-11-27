@@ -16,6 +16,7 @@ Esta skill garante que cada entrega do backend seja feita **um ticket por vez**,
 1. **Um item por execução:** execute **apenas** o `BACK-XXX` informado no comando. Nunca inicie o próximo item do backlog sem um novo comando explícito do usuário.
 2. **Sem duplicação de trabalho:** se o usuário ainda não configurou `docs/agents/` via `/setup-matt-pocock-skills`, siga normalmente usando `docs/BACKLOG.md`, `docs/PROJECT_CONTEXT.md`, `GLOSSARY.md` (se existir) e `docs/adr/` (se existir) — não bloqueie a tarefa por falta de configuração inicial.
 3. **Regra de negócio central:** toda matemática financeira (`BigDecimal` em `R$`) e nutricional (Tabela TACO) permanece **100% determinística em Java**. A camada de IA (Gemini) nunca inventa preços nem calorias.
+4. **Perguntas sempre com opções clicáveis (`ask_question`):** sempre que precisar entrevistar o usuário (`grill-with-docs` / `grilling`), tirar dúvidas ou confirmar *seams* de teste (`to-spec` / `tdd`), use a ferramenta `ask_question` com alternativas clicáveis (colocando a opção recomendada primeiro com `(Recommended)`), evitando exigir que o usuário digite texto livre quando puder apenas clicar.
 
 ---
 

@@ -12,7 +12,7 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +27,9 @@ public class ShoppingBasketOptimizerService {
     private static final int SMALL_PACKAGE_GRAMS = 500;
     private static final int STANDARD_MAX_UNITS = 3;
     private static final int SMALL_PACKAGE_MAX_UNITS = 4;
+    private static final int NARROW_POOL_MIN_FOODS = 15;
+    private static final int NARROW_POOL_MIN_CATEGORIES = 4;
+    private static final int NARROW_POOL_MIN_PROTEIN_SOURCES = 3;
 
     private final FoodRepository foodRepository;
 
@@ -36,12 +39,10 @@ public class ShoppingBasketOptimizerService {
 
     @Transactional(readOnly = true)
     public PlanSimulationResponse simulate(PlanSimulationRequest request) {
-        Set<String> excludedTags = normalizeTags(request.excludedTags());
+        List<FoodItem> eligibleFoods = FoodItem.excludeRestricted(
+                foodRepository.findByActiveTrueOrderByNameAsc(),
+                request.excludedTags());
         Map<Long, BigDecimal> customPrices = validateCustomPrices(request.customPricesBrl());
-
-        List<FoodItem> eligibleFoods = foodRepository.findByActiveTrueOrderByNameAsc().stream()
-                .filter(food -> !food.matchesAnyExclusion(excludedTags))
-                .toList();
 
         if (eligibleFoods.isEmpty()) {
             throw new BusinessRuleException("Nenhum alimento ativo atende aos filtros informados.");
@@ -71,17 +72,10 @@ public class ShoppingBasketOptimizerService {
                 targetDailyProtein,
                 request.goal());
 
-        return buildResponse(request, quantities, customPrices, totalSpent, targetDailyProtein, eligibleFoods);
-    }
-
-    private Set<String> normalizeTags(List<String> excludedTags) {
-        if (excludedTags == null || excludedTags.isEmpty()) {
-            return Set.of();
-        }
-        return excludedTags.stream()
-                .filter(tag -> tag != null && !tag.isBlank())
-                .map(tag -> tag.trim().toLowerCase())
-                .collect(Collectors.toSet());
+        Optional<String> narrowPoolWarning = buildNarrowPoolWarning(
+                eligibleFoods,
+                !FoodItem.normalizeTags(request.excludedTags()).isEmpty());
+        return buildResponse(request, quantities, customPrices, totalSpent, targetDailyProtein, eligibleFoods, narrowPoolWarning);
     }
 
     private Map<Long, BigDecimal> validateCustomPrices(Map<Long, BigDecimal> customPrices) {
@@ -287,7 +281,8 @@ public class ShoppingBasketOptimizerService {
             Map<Long, BigDecimal> customPrices,
             BigDecimal totalSpent,
             int targetDailyProtein,
-            List<FoodItem> eligibleFoods) {
+            List<FoodItem> eligibleFoods,
+            Optional<String> narrowPoolWarning) {
         Map<Long, FoodItem> byId = eligibleFoods.stream()
                 .collect(Collectors.toMap(FoodItem::getId, item -> item));
 
@@ -316,13 +311,11 @@ public class ShoppingBasketOptimizerService {
         BigDecimal dailyCalories = calculateDailyCalories(quantities, byId);
         BigDecimal remaining = request.weeklyBudgetBrl().subtract(totalSpent).setScale(2, RoundingMode.HALF_UP);
 
-        List<String> notes = new ArrayList<>();
-        notes.add("Planejamento economico e educativo baseado em valores nutricionais de referencia (nao substitui acompanhamento de nutricionista).");
-        if (dailyProtein.compareTo(BigDecimal.valueOf(targetDailyProtein)) < 0) {
-            notes.add("Com o orcamento de R$ " + request.weeklyBudgetBrl().setScale(2, RoundingMode.HALF_UP)
-                    + ", a estimativa diaria chegou a " + dailyProtein + "g de proteina (abaixo da meta de "
-                    + targetDailyProtein + "g/dia).");
-        }
+        List<String> notes = buildSimulationNotes(
+                request.weeklyBudgetBrl(),
+                targetDailyProtein,
+                dailyProtein,
+                narrowPoolWarning);
 
         return new PlanSimulationResponse(
                 request.goal(),
@@ -334,5 +327,41 @@ public class ShoppingBasketOptimizerService {
                 dailyCalories,
                 shoppingList,
                 notes);
+    }
+
+    private Optional<String> buildNarrowPoolWarning(List<FoodItem> eligibleFoods, boolean hasRestrictions) {
+        if (!hasRestrictions) {
+            return Optional.empty();
+        }
+        long distinctCategories = eligibleFoods.stream().map(FoodItem::getCategory).distinct().count();
+        long proteinSources = eligibleFoods.stream()
+                .filter(item -> item.getCategory() == FoodCategory.PROTEINA)
+                .count();
+        if (eligibleFoods.size() < NARROW_POOL_MIN_FOODS
+                || distinctCategories < NARROW_POOL_MIN_CATEGORIES
+                || proteinSources < NARROW_POOL_MIN_PROTEIN_SOURCES) {
+            return Optional.of("As restricoes combinadas reduziram o catalogo elegivel para "
+                    + eligibleFoods.size() + " alimentos em " + distinctCategories
+                    + " categorias (" + proteinSources
+                    + " fontes de proteina). Considere revisar os filtros ou consultar um nutricionista para manter variedade nutricional.");
+        }
+        return Optional.empty();
+    }
+
+    private List<String> buildSimulationNotes(
+            BigDecimal weeklyBudgetBrl,
+            int targetDailyProtein,
+            BigDecimal dailyProtein,
+            Optional<String> narrowPoolWarning) {
+        List<String> notes = new ArrayList<>();
+        notes.add("Planejamento economico e educativo baseado em valores nutricionais de referencia (nao substitui acompanhamento de nutricionista).");
+        narrowPoolWarning.ifPresent(notes::add);
+
+        if (dailyProtein.compareTo(BigDecimal.valueOf(targetDailyProtein)) < 0) {
+            notes.add("Com o orcamento de R$ " + weeklyBudgetBrl.setScale(2, RoundingMode.HALF_UP)
+                    + ", a estimativa diaria chegou a " + dailyProtein + "g de proteina (abaixo da meta de "
+                    + targetDailyProtein + "g/dia).");
+        }
+        return notes;
     }
 }
