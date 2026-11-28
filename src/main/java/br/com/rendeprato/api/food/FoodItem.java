@@ -103,14 +103,22 @@ public class FoodItem {
     }
 
     public BigDecimal proteinInUnit() {
-        return proteinPer100g
-                .multiply(BigDecimal.valueOf(unitGrams))
-                .divide(ONE_HUNDRED, 2, RoundingMode.HALF_UP);
+        return proteinForGrams(unitGrams);
     }
 
     public BigDecimal kcalInUnit() {
+        return kcalForGrams(unitGrams);
+    }
+
+    public BigDecimal proteinForGrams(int grams) {
+        return proteinPer100g
+                .multiply(BigDecimal.valueOf(grams))
+                .divide(ONE_HUNDRED, 2, RoundingMode.HALF_UP);
+    }
+
+    public BigDecimal kcalForGrams(int grams) {
         return kcalPer100g
-                .multiply(BigDecimal.valueOf(unitGrams))
+                .multiply(BigDecimal.valueOf(grams))
                 .divide(ONE_HUNDRED, 2, RoundingMode.HALF_UP);
     }
 

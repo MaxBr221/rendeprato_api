@@ -16,7 +16,7 @@ Backend oficial do **RendePrato** — otimizador de compras saudáveis e cardáp
 - `auth/`: cadastro, login, refresh token com rotação (`ADR-0002`), logout e perfil/preferências do usuário (`/api/v1/users/me`).
 - `config/`: segurança stateless JWT HS256, CORS unificado (preparado para Vite em `http://localhost:5173`), OpenAPI (`bearerAuth`) e propriedades da Gemini API.
 - `food/`: catálogo de alimentos brasileiros (macros por 100g, unidade de compra, preço de referência em R$, tags de restrição, proteína por Real) e tabela de preços personalizados por usuário (`/api/v1/users/me/food-prices`).
-- `planner/`: motor determinístico em `BigDecimal` que monta a cesta otimizada e a lista de compras dentro do orçamento semanal informado.
+- `planner/`: motor determinístico em `BigDecimal` que monta a cesta otimizada e a lista de compras dentro do orçamento semanal informado, descontando itens da despensa (`/api/v1/users/me/pantry` ou `pantryItems`).
 - `common/`: tratamento padronizado de erros HTTP com `ProblemDetail` (RFC 7807).
 
 ## Como Rodar Localmente
@@ -45,6 +45,7 @@ mvn spring-boot:run -Dspring-boot.run.profiles=dev
 - **Cadastro e sessão (públicos):** `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`
 - **Perfil do usuário (JWT Bearer):** `GET /api/v1/users/me`, `PUT /api/v1/users/me`
 - **Preços personalizados do usuário (JWT Bearer):** `GET /api/v1/users/me/food-prices`, `PUT /api/v1/users/me/food-prices`, `DELETE /api/v1/users/me/food-prices/{foodId}`, `DELETE /api/v1/users/me/food-prices`
+- **Despensa do usuário (JWT Bearer):** `GET /api/v1/users/me/pantry`, `PUT /api/v1/users/me/pantry`, `DELETE /api/v1/users/me/pantry/{foodId}`, `DELETE /api/v1/users/me/pantry`
 - **Catálogo de alimentos compráveis:** `GET /api/v1/foods` (filtros opcionais `?category=`, `?q=` e `?excludedTags=`)
 - **Melhor custo-benefício proteico:** `GET /api/v1/foods/best-protein-value` (filtro opcional `?limit=`)
 - **Referência oficial Tabela TACO (597 itens):** `GET /api/v1/taco` (paginado: `?page=0&size=20&q=&category=`)

@@ -37,8 +37,12 @@ Filtro informado pelo usuário que exclui qualquer **Alimento Comprável** marca
 _Avoid_: Prescrição médica, diagnóstico clínico
 
 **Cesta Semanal**:
-Seleção otimizada de itens de **Alimento Comprável** e respectivas quantidades para 7 dias que respeita o orçamento semanal em Reais (`R$`), o objetivo nutricional e cada **Restrição Alimentar**.
+Seleção otimizada de itens de **Alimento Comprável** e respectivas quantidades para 7 dias que respeita o orçamento semanal em Reais (`R$`), o objetivo nutricional, a **Despensa** e cada **Restrição Alimentar**.
 _Avoid_: Dieta clínica, carrinho de e-commerce
+
+**Despensa**:
+Conjunto de quantidades em gramas de itens de **Alimento Comprável** que a pessoa já possui em casa (informado pontualmente na simulação ou salvo de forma persistente pelo **Usuário**), cujos nutrientes contam na **Cesta Semanal** a custo zero sem gerar recompra desnecessária.
+_Avoid_: Estoque comercial, inventário
 
 **Usuário**:
 Pessoa cadastrada na plataforma que possui credenciais próprias, papel de acesso e **Preferências Nutricionais** salvas, mantendo acesso anônimo preservado para a primeira simulação.

@@ -141,6 +141,144 @@ class ShoppingBasketOptimizerServiceTest {
                 .hasMessageContaining("Nenhum alimento ativo atende aos filtros");
     }
 
+    @Test
+    void shouldCountPantryMacrosAtZeroCostAndRespectWeeklyGramCapWithoutDuplicatePurchase() {
+        when(foodRepository.findByActiveTrueOrderByNameAsc()).thenReturn(sampleCatalog());
+
+        // Peito de frango (id=1, 32g prot/100g, 159 kcal/100g, unitGrams=1000): 3000g = teto semanal completo (960.0g prot, 4770 kcal)
+        // Arroz branco (id=5, 7.2g prot/100g, 358 kcal/100g, unitGrams=1000): 500g = meia embalagem (36.0g prot, 1790 kcal)
+        PlanSimulationRequest request = new PlanSimulationRequest(
+                new BigDecimal("60.00"),
+                GoalType.HIPERTROFIA,
+                140,
+                List.of(),
+                null,
+                List.of(
+                        new PantryItemRequest(1L, 3000),
+                        new PantryItemRequest(5L, 500)));
+
+        PlanSimulationResponse response = service.simulate(request);
+
+        assertThat(response.shoppingList())
+                .extracting(ShoppingBasketItemResponse::foodId)
+                .doesNotContain(1L);
+
+        BigDecimal shoppingSumBrl = response.shoppingList().stream()
+                .map(ShoppingBasketItemResponse::totalPriceBrl)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        assertThat(response.estimatedTotalBrl()).isEqualByComparingTo(shoppingSumBrl);
+        assertThat(response.remainingBudgetBrl())
+                .isEqualByComparingTo(new BigDecimal("60.00").subtract(shoppingSumBrl));
+
+        assertThat(response.pantryItemsUsed()).hasSize(2);
+        PantryItemUsedResponse riceUsed = response.pantryItemsUsed().get(0);
+        assertThat(riceUsed.foodId()).isEqualTo(5L);
+        assertThat(riceUsed.availableGrams()).isEqualTo(500);
+        assertThat(riceUsed.totalProteinGrams()).isEqualByComparingTo("36.0");
+        assertThat(riceUsed.totalCalories()).isEqualByComparingTo("1790");
+
+        PantryItemUsedResponse chickenUsed = response.pantryItemsUsed().get(1);
+        assertThat(chickenUsed.foodId()).isEqualTo(1L);
+        assertThat(chickenUsed.availableGrams()).isEqualTo(3000);
+        assertThat(chickenUsed.totalProteinGrams()).isEqualByComparingTo("960.0");
+        assertThat(chickenUsed.totalCalories()).isEqualByComparingTo("4770");
+
+        BigDecimal purchasedProtein = response.shoppingList().stream()
+                .map(ShoppingBasketItemResponse::totalProteinGrams)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        // 960.0 + 36.0 = 996.0g vindos da despensa => sozinhos ja entregam > 142g/dia
+        assertThat(response.estimatedDailyProteinGrams())
+                .isGreaterThan(purchasedProtein.divide(BigDecimal.valueOf(7), 1, java.math.RoundingMode.HALF_UP))
+                .isGreaterThanOrEqualTo(new BigDecimal("142.3"));
+    }
+
+    @Test
+    void shouldIgnorePantryItemMatchingExcludedTagsAndEmitEducationalNote() {
+        when(foodRepository.findByActiveTrueOrderByNameAsc()).thenReturn(sampleCatalog());
+
+        PlanSimulationRequest request = new PlanSimulationRequest(
+                new BigDecimal("90.00"),
+                GoalType.ECONOMIA_SAUDAVEL,
+                80,
+                List.of("lactose"),
+                null,
+                List.of(new PantryItemRequest(3L, 1000)));
+
+        PlanSimulationResponse response = service.simulate(request);
+
+        assertThat(response.pantryItemsUsed()).isEmpty();
+        assertThat(response.shoppingList())
+                .extracting(ShoppingBasketItemResponse::foodId)
+                .doesNotContain(3L);
+        assertThat(response.notes())
+                .anyMatch(note -> note.contains("despensa") && note.contains("restricoes"));
+    }
+
+    @Test
+    void shouldAllowEmptyShoppingListWhenPantryAlreadyCoversFoodAndNoItemFitsBudget() {
+        when(foodRepository.findByActiveTrueOrderByNameAsc()).thenReturn(List.of(
+                food(1L, "Kit proteico caro", FoodCategory.PROTEINA, MarketSection.ACOUGUE_OVOS,
+                        "200", "30", "10", "5", "0", "pacote 2 kg", 2000, "45.00", "")));
+
+        PlanSimulationRequest request = new PlanSimulationRequest(
+                new BigDecimal("35.00"),
+                GoalType.ECONOMIA_SAUDAVEL,
+                60,
+                List.of(),
+                null,
+                List.of(new PantryItemRequest(1L, 2000)));
+
+        PlanSimulationResponse response = service.simulate(request);
+
+        assertThat(response.shoppingList()).isEmpty();
+        assertThat(response.estimatedTotalBrl()).isEqualByComparingTo("0.00");
+        assertThat(response.remainingBudgetBrl()).isEqualByComparingTo("35.00");
+        assertThat(response.pantryItemsUsed()).hasSize(1);
+        assertThat(response.estimatedDailyProteinGrams()).isEqualByComparingTo("85.7");
+        assertThat(response.estimatedDailyCalories()).isEqualByComparingTo("571");
+    }
+
+    @Test
+    void shouldSkipInitialPurchaseWhenOneUnitInPantryAndCapPartialReinforcementWithExactDailyMacros() {
+        // Frango: 25g prot/100g, 100 kcal/100g, 1000g/un, R$ 20,00 (teto = 3000g)
+        // Arroz:  7g prot/100g,  350 kcal/100g, 1000g/un, R$ 10,00 (teto = 3000g)
+        when(foodRepository.findByActiveTrueOrderByNameAsc()).thenReturn(List.of(
+                food(1L, "Frango peito", FoodCategory.PROTEINA, MarketSection.ACOUGUE_OVOS,
+                        "100", "25", "0", "2", "0", "1 kg", 1000, "20.00", ""),
+                food(2L, "Arroz agulhinha", FoodCategory.CARBOIDRATO, MarketSection.MERCEARIA,
+                        "350", "7", "78", "1", "1", "1 kg", 1000, "10.00", "")));
+
+        // 1500g de Frango na despensa (>= 1000g dispensa compra inicial; teto restante = 1500g -> max +1 un no reforco)
+        PlanSimulationRequest request = new PlanSimulationRequest(
+                new BigDecimal("60.00"),
+                GoalType.EMAGRECIMENTO,
+                105,
+                List.of(),
+                null,
+                List.of(new PantryItemRequest(1L, 1500)));
+
+        PlanSimulationResponse response = service.simulate(request);
+
+        assertThat(response.shoppingList()).hasSize(2);
+        ShoppingBasketItemResponse boughtChicken = response.shoppingList().stream()
+                .filter(i -> i.foodId().equals(1L))
+                .findFirst()
+                .orElseThrow();
+        ShoppingBasketItemResponse boughtRice = response.shoppingList().stream()
+                .filter(i -> i.foodId().equals(2L))
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(boughtChicken.quantity()).isEqualTo(1);
+        assertThat(boughtRice.quantity()).isEqualTo(2);
+        assertThat(response.estimatedTotalBrl()).isEqualByComparingTo("40.00");
+        assertThat(response.remainingBudgetBrl()).isEqualByComparingTo("20.00");
+        // Proteina semanal: 375g (despensa) + 250g (1kg frango) + 140g (2kg arroz) = 765g -> 765 / 7 = 109.3g/dia
+        assertThat(response.estimatedDailyProteinGrams()).isEqualByComparingTo("109.3");
+        // Calorias semanais: 1500 (despensa) + 1000 (1kg frango) + 7000 (2kg arroz) = 9500 -> 9500 / 7 = 1357 kcal/dia
+        assertThat(response.estimatedDailyCalories()).isEqualByComparingTo("1357");
+    }
+
     private List<FoodItem> nutritionalRestrictionCatalog() {
         return List.of(
                 food(1L, "Sardinha em lata drenada", FoodCategory.PROTEINA, MarketSection.MERCEARIA,

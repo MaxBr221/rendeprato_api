@@ -1,11 +1,13 @@
 package br.com.rendeprato.api.planner;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +32,20 @@ public record PlanSimulationRequest(
         List<String> excludedTags,
 
         @Schema(description = "Mapa opcional de preco customizado por ID do alimento (foodId -> preco em R$)")
-        Map<Long, BigDecimal> customPricesBrl
+        Map<Long, BigDecimal> customPricesBrl,
+
+        @Schema(description = "Lista opcional de itens ja disponiveis na Despensa em gramas (quando omitida por usuario autenticado, usa a despensa salva)")
+        @Size(max = 200, message = "A despensa suporta no maximo 200 itens por simulacao")
+        List<@Valid @NotNull(message = "Item da despensa nao pode ser nulo") PantryItemRequest> pantryItems
 ) {
+
+    public PlanSimulationRequest(
+            BigDecimal weeklyBudgetBrl,
+            GoalType goal,
+            Integer dailyProteinTargetGrams,
+            List<String> excludedTags,
+            Map<Long, BigDecimal> customPricesBrl
+    ) {
+        this(weeklyBudgetBrl, goal, dailyProteinTargetGrams, excludedTags, customPricesBrl, null);
+    }
 }

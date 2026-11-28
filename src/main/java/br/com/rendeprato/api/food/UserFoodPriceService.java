@@ -2,17 +2,12 @@ package br.com.rendeprato.api.food;
 
 import br.com.rendeprato.api.auth.UserAccount;
 import br.com.rendeprato.api.auth.UserProfileService;
-import br.com.rendeprato.api.common.BusinessRuleException;
-import br.com.rendeprato.api.common.ResourceNotFoundException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
@@ -63,24 +58,12 @@ public class UserFoodPriceService {
     public List<UserFoodPriceResponse> upsertPrices(Jwt jwt, UpsertUserFoodPricesRequest request) {
         UserAccount user = userProfileService.requireActiveUserForUpdate(jwt);
 
-        Set<Long> requestedFoodIds = new HashSet<>();
-        for (UserFoodPriceItemRequest item : request.items()) {
-            if (!requestedFoodIds.add(item.foodId())) {
-                throw new BusinessRuleException(
-                        "Alimento duplicado no lote de precos personalizados: " + item.foodId());
-            }
-        }
-
-        Map<Long, FoodItem> activeFoodsById = foodRepository.findAllById(requestedFoodIds).stream()
-                .filter(FoodItem::isActive)
-                .collect(Collectors.toMap(FoodItem::getId, Function.identity()));
-
-        for (UserFoodPriceItemRequest item : request.items()) {
-            if (!activeFoodsById.containsKey(item.foodId())) {
-                throw new ResourceNotFoundException(
-                        "Alimento compravel nao encontrado ou inativo: " + item.foodId());
-            }
-        }
+        List<Long> requestedIds = request.items().stream()
+                .map(UserFoodPriceItemRequest::foodId)
+                .toList();
+        Map<Long, FoodItem> activeFoodsById = foodRepository.requireDistinctActiveByIds(
+                requestedIds,
+                "Alimento duplicado no lote de precos personalizados: ");
 
         Map<Long, UserFoodPrice> mergedByFoodId = new HashMap<>();
         for (UserFoodPrice existing : userFoodPriceRepository.findAllWithFoodByUserId(user.getId())) {

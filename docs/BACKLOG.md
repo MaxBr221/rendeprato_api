@@ -25,7 +25,7 @@
 | `BACK-002` | Tags clínicas e nutricionais ampliadas | Fase 1 (MVP V1) | `food` / `planner` | `BACK-001` | `CONCLUIDO` |
 | `BACK-003` | Autenticação e Cadastro de Usuários (JWT) | Fase 1 (MVP V1) | `auth` | — | `CONCLUIDO` |
 | `BACK-004` | Preços regionais salvos por usuário | Fase 1 (MVP V1) | `food` | `BACK-003` | `CONCLUIDO` |
-| `BACK-005` | Despensa ("O que já tenho em casa") | Fase 1 (MVP V1) | `planner` | `BACK-001` | `PENDENTE` |
+| `BACK-005` | Despensa ("O que já tenho em casa") | Fase 1 (MVP V1) | `planner` | `BACK-001` | `CONCLUIDO` |
 | `BACK-006` | Troca Econômica em 1 Clique | Fase 1 (MVP V1) | `planner` | `BACK-001` | `PENDENTE` |
 | `BACK-007` | Persistência de Cestas, Histórico e Modo Mercado | Fase 1 (MVP V1) | `plan` | `BACK-003`, `BACK-004` | `PENDENTE` |
 | `BACK-008` | Cardápio & Roteiro de Marmitas com Gemini | Fase 1 (MVP V1) | `recipe` | `BACK-007` | `PENDENTE` |
@@ -104,16 +104,17 @@
 ---
 
 ### `BACK-005` — Despensa ("O que já tenho em casa")
-- **Status:** `PENDENTE`
+- **Status:** `CONCLUIDO`
+- **Concluído em:** 2026-11-28 — Migration `V8__create_user_pantry_items.sql`, endpoints autenticados em `/api/v1/users/me/pantry` (`GET`, `PUT` em lote com lock por usuário, `DELETE /{foodId}` e `DELETE` total), campo retrocompatível `pantryItems` em `PlanSimulationRequest` e `pantryItemsUsed` em `PlanSimulationResponse`, cálculo determinístico em `BigDecimal` (nutrientes somados na meta diária a custo `R$ 0,00`, abatimento de compra inicial e teto semanal em gramas, descarte de itens com `excludedTags` com nota educativa), `GLOSSARY.md` atualizado e spec em `.scratch/back-005-despensa/`. `mvn test`: 41/41 verdes.
 - **Prioridade:** Média-Alta
 - **Módulo:** `planner`
 - **Depende de:** `BACK-001`
 - **Refinamento recomendado:** Médio (decidir se entra via payload na simulação anônima + persistência para logado, e como calcula desconto nutricional/financeiro)
 - **Descrição:** Suporte no `planner` (e persistência opcional para usuários autenticados) para informar itens e quantidades já existentes em casa, abatendo da lista de compras e mantendo o balanceamento nutricional dentro do orçamento em `BigDecimal`.
 - **Critérios de aceite:**
-  - [ ] `PlanSimulationRequest` (ou extensão retrocompatível) aceita itens disponíveis na despensa (`foodId` + quantidade/gramas).
-  - [ ] Motor contabiliza macros/calorias dos itens da despensa na meta diária sem somar o custo deles no `estimatedTotalBrl` nem duplicar na lista de compras.
-  - [ ] Testes unitários e de integração garantem precisão financeira (`BigDecimal`) e nutricional.
+  - [x] `PlanSimulationRequest` (ou extensão retrocompatível) aceita itens disponíveis na despensa (`foodId` + quantidade/gramas).
+  - [x] Motor contabiliza macros/calorias dos itens da despensa na meta diária sem somar o custo deles no `estimatedTotalBrl` nem duplicar na lista de compras.
+  - [x] Testes unitários e de integração garantem precisão financeira (`BigDecimal`) e nutricional.
 
 ---
 

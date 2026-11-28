@@ -12,6 +12,7 @@ public record PlanSimulationResponse(
         BigDecimal estimatedDailyProteinGrams,
         BigDecimal estimatedDailyCalories,
         List<ShoppingBasketItemResponse> shoppingList,
+        List<PantryItemUsedResponse> pantryItemsUsed,
         List<String> notes
 ) {
 }
