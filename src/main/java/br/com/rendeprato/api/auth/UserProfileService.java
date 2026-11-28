@@ -1,12 +1,14 @@
 package br.com.rendeprato.api.auth;
 
 import br.com.rendeprato.api.common.UnauthorizedException;
+import java.util.Optional;
+import java.util.function.Function;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Consulta e atualizacao do perfil e preferencias nutricionais do usuario autenticado.
+ * Consulta, validacao de sessao e atualizacao do perfil do usuario autenticado.
  */
 @Service
 public class UserProfileService {
@@ -19,13 +21,12 @@ public class UserProfileService {
 
     @Transactional(readOnly = true)
     public UserProfileResponse getProfile(Jwt jwt) {
-        UserAccount user = findActiveUser(extractUserId(jwt));
-        return UserProfileResponse.from(user);
+        return UserProfileResponse.from(requireActiveUser(jwt));
     }
 
     @Transactional
     public UserProfileResponse updateProfile(Jwt jwt, UpdateUserProfileRequest request) {
-        UserAccount user = findActiveUser(extractUserId(jwt));
+        UserAccount user = requireActiveUser(jwt);
         user.updateProfile(
                 request.name(),
                 request.defaultWeeklyBudgetBrl(),
@@ -36,8 +37,19 @@ public class UserProfileService {
         return UserProfileResponse.from(user);
     }
 
-    private UserAccount findActiveUser(Long userId) {
-        UserAccount user = userAccountRepository.findById(userId)
+    @Transactional(readOnly = true)
+    public UserAccount requireActiveUser(Jwt jwt) {
+        return loadActiveUser(jwt, userAccountRepository::findById);
+    }
+
+    @Transactional
+    public UserAccount requireActiveUserForUpdate(Jwt jwt) {
+        return loadActiveUser(jwt, userAccountRepository::findByIdForUpdate);
+    }
+
+    private UserAccount loadActiveUser(Jwt jwt, Function<Long, Optional<UserAccount>> loader) {
+        Long userId = extractUserId(jwt);
+        UserAccount user = loader.apply(userId)
                 .orElseThrow(() -> new UnauthorizedException("Usuario autenticado nao encontrado."));
         if (!user.isActive()) {
             throw new UnauthorizedException("Conta de usuario inativa.");

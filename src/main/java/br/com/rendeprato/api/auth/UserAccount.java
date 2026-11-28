@@ -1,6 +1,6 @@
 package br.com.rendeprato.api.auth;
 
-import br.com.rendeprato.api.food.FoodItem;
+import br.com.rendeprato.api.common.TagNormalizer;
 import br.com.rendeprato.api.planner.GoalType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -120,7 +120,7 @@ public class UserAccount {
         this.defaultWeeklyBudgetBrl = defaultWeeklyBudgetBrl;
         this.defaultGoal = defaultGoal;
         this.defaultDailyProteinTargetGrams = defaultDailyProteinTargetGrams;
-        Set<String> normalizedTags = FoodItem.normalizeTags(defaultExcludedTags);
+        Set<String> normalizedTags = TagNormalizer.normalize(defaultExcludedTags);
         String serializedTags = normalizedTags.isEmpty()
                 ? ""
                 : String.join(",", new TreeSet<>(normalizedTags));

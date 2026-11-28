@@ -24,7 +24,7 @@
 | `BACK-001` | Carga completa da Tabela TACO (UNICAMP) | Fase 1 (MVP V1) | `food` | — | `CONCLUIDO` |
 | `BACK-002` | Tags clínicas e nutricionais ampliadas | Fase 1 (MVP V1) | `food` / `planner` | `BACK-001` | `CONCLUIDO` |
 | `BACK-003` | Autenticação e Cadastro de Usuários (JWT) | Fase 1 (MVP V1) | `auth` | — | `CONCLUIDO` |
-| `BACK-004` | Preços regionais salvos por usuário | Fase 1 (MVP V1) | `food` | `BACK-003` | `PENDENTE` |
+| `BACK-004` | Preços regionais salvos por usuário | Fase 1 (MVP V1) | `food` | `BACK-003` | `CONCLUIDO` |
 | `BACK-005` | Despensa ("O que já tenho em casa") | Fase 1 (MVP V1) | `planner` | `BACK-001` | `PENDENTE` |
 | `BACK-006` | Troca Econômica em 1 Clique | Fase 1 (MVP V1) | `planner` | `BACK-001` | `PENDENTE` |
 | `BACK-007` | Persistência de Cestas, Histórico e Modo Mercado | Fase 1 (MVP V1) | `plan` | `BACK-003`, `BACK-004` | `PENDENTE` |
@@ -89,16 +89,17 @@
 ---
 
 ### `BACK-004` — Preços regionais salvos por usuário (`food`)
-- **Status:** `PENDENTE`
+- **Status:** `CONCLUIDO`
+- **Concluído em:** 2026-11-27 — Migration `V7__create_user_food_prices.sql`, endpoints autenticados em `/api/v1/users/me/food-prices` (`GET`, `PUT` em lote com lock por usuário, `DELETE /{foodId}` e `DELETE` total), aplicação automática em `POST /api/v1/planner/simulate` com precedência de `customPricesBrl` em `BigDecimal`, `GLOSSARY.md` atualizado e spec em `.scratch/back-004-precos-regionais/`. `mvn test`: 34/34 verdes.
 - **Prioridade:** Média-Alta
 - **Módulo:** `food`
 - **Depende de:** `BACK-003`
 - **Refinamento recomendado:** Baixo
 - **Descrição:** Persistir tabela de preços personalizados por usuário (`user_food_prices`), permitindo salvar ajustes de preço feitos no supermercado e aplicá-los automaticamente nas próximas simulações.
 - **Critérios de aceite:**
-  - [ ] Migration cria tabela `user_food_prices` vinculada a `users` e `foods`.
-  - [ ] Endpoints autenticados para listar, salvar/atualizar em lote e resetar preços customizados do usuário.
-  - [ ] Simulação do usuário autenticado considera automaticamente seus preços salvos (permitindo sobrescrita pontual via `customPricesBrl` no request).
+  - [x] Migration cria tabela `user_food_prices` vinculada a `users` e `foods`.
+  - [x] Endpoints autenticados para listar, salvar/atualizar em lote e resetar preços customizados do usuário.
+  - [x] Simulação do usuário autenticado considera automaticamente seus preços salvos (permitindo sobrescrita pontual via `customPricesBrl` no request).
 
 ---
 

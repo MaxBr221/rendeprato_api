@@ -1,5 +1,6 @@
 package br.com.rendeprato.api.food;
 
+import br.com.rendeprato.api.common.TagNormalizer;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -10,13 +11,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * Alimento catalogado com valores nutricionais por 100g e preco de referencia por unidade de compra.
@@ -132,12 +129,7 @@ public class FoodItem {
     }
 
     public static Set<String> normalizeTags(Collection<String> rawTags) {
-        if (rawTags == null || rawTags.isEmpty()) {
-            return Set.of();
-        }
-        return rawTags.stream()
-                .flatMap(FoodItem::parseTagStream)
-                .collect(Collectors.toUnmodifiableSet());
+        return TagNormalizer.normalize(rawTags);
     }
 
     public static List<FoodItem> excludeRestricted(List<FoodItem> items, Collection<String> excludedTags) {
@@ -154,16 +146,7 @@ public class FoodItem {
         if (excludedTags == null || excludedTags.isEmpty()) {
             return false;
         }
-        return parseTagStream(restrictionTags).anyMatch(excludedTags::contains);
-    }
-
-    private static Stream<String> parseTagStream(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return Stream.empty();
-        }
-        return Arrays.stream(raw.split(","))
-                .map(tag -> tag.trim().toLowerCase(Locale.ROOT))
-                .filter(tag -> !tag.isEmpty());
+        return TagNormalizer.parseStream(restrictionTags).anyMatch(excludedTags::contains);
     }
 
     public Long getId() {

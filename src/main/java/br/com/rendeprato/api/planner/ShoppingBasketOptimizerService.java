@@ -4,6 +4,7 @@ import br.com.rendeprato.api.common.BusinessRuleException;
 import br.com.rendeprato.api.food.FoodCategory;
 import br.com.rendeprato.api.food.FoodItem;
 import br.com.rendeprato.api.food.FoodRepository;
+import br.com.rendeprato.api.food.UserFoodPriceService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -14,6 +15,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class ShoppingBasketOptimizerService {
 
     private static final BigDecimal DAYS_IN_WEEK = BigDecimal.valueOf(7);
+    private static final BigDecimal MIN_CUSTOM_PRICE_BRL = new BigDecimal("0.01");
+    private static final BigDecimal MAX_CUSTOM_PRICE_BRL = new BigDecimal("5000.00");
     private static final int SMALL_PACKAGE_GRAMS = 500;
     private static final int STANDARD_MAX_UNITS = 3;
     private static final int SMALL_PACKAGE_MAX_UNITS = 4;
@@ -32,17 +37,43 @@ public class ShoppingBasketOptimizerService {
     private static final int NARROW_POOL_MIN_PROTEIN_SOURCES = 3;
 
     private final FoodRepository foodRepository;
+    private final UserFoodPriceService userFoodPriceService;
 
     public ShoppingBasketOptimizerService(FoodRepository foodRepository) {
+        this(foodRepository, null);
+    }
+
+    @Autowired
+    public ShoppingBasketOptimizerService(
+            FoodRepository foodRepository,
+            UserFoodPriceService userFoodPriceService) {
         this.foodRepository = foodRepository;
+        this.userFoodPriceService = userFoodPriceService;
     }
 
     @Transactional(readOnly = true)
     public PlanSimulationResponse simulate(PlanSimulationRequest request) {
+        return simulate(request, Map.of());
+    }
+
+    @Transactional(readOnly = true)
+    public PlanSimulationResponse simulateForPrincipal(PlanSimulationRequest request, Jwt jwt) {
+        if (jwt == null || userFoodPriceService == null) {
+            return simulate(request, Map.of());
+        }
+        return simulate(request, userFoodPriceService.loadSavedPriceMap(jwt));
+    }
+
+    @Transactional(readOnly = true)
+    public PlanSimulationResponse simulate(
+            PlanSimulationRequest request,
+            Map<Long, BigDecimal> savedUserPricesBrl) {
         List<FoodItem> eligibleFoods = FoodItem.excludeRestricted(
                 foodRepository.findByActiveTrueOrderByNameAsc(),
                 request.excludedTags());
-        Map<Long, BigDecimal> customPrices = validateCustomPrices(request.customPricesBrl());
+        Map<Long, BigDecimal> customPrices = mergeEffectiveCustomPrices(
+                validateCustomPrices(savedUserPricesBrl),
+                validateCustomPrices(request.customPricesBrl()));
 
         if (eligibleFoods.isEmpty()) {
             throw new BusinessRuleException("Nenhum alimento ativo atende aos filtros informados.");
@@ -78,16 +109,38 @@ public class ShoppingBasketOptimizerService {
         return buildResponse(request, quantities, customPrices, totalSpent, targetDailyProtein, eligibleFoods, narrowPoolWarning);
     }
 
+    private Map<Long, BigDecimal> mergeEffectiveCustomPrices(
+            Map<Long, BigDecimal> savedUserPrices,
+            Map<Long, BigDecimal> requestCustomPrices) {
+        if (savedUserPrices.isEmpty()) {
+            return requestCustomPrices;
+        }
+        if (requestCustomPrices.isEmpty()) {
+            return savedUserPrices;
+        }
+        Map<Long, BigDecimal> merged = new LinkedHashMap<>(savedUserPrices);
+        merged.putAll(requestCustomPrices);
+        return Map.copyOf(merged);
+    }
+
     private Map<Long, BigDecimal> validateCustomPrices(Map<Long, BigDecimal> customPrices) {
         if (customPrices == null || customPrices.isEmpty()) {
             return Map.of();
         }
+        Map<Long, BigDecimal> normalized = new LinkedHashMap<>(customPrices.size());
         customPrices.forEach((foodId, price) -> {
-            if (price == null || price.signum() <= 0) {
-                throw new BusinessRuleException("Preco customizado deve ser maior que zero para o alimento " + foodId);
+            if (foodId == null
+                    || price == null
+                    || price.compareTo(MIN_CUSTOM_PRICE_BRL) < 0
+                    || price.compareTo(MAX_CUSTOM_PRICE_BRL) > 0
+                    || price.stripTrailingZeros().scale() > 2) {
+                throw new BusinessRuleException(
+                        "Preco customizado deve ser maior que zero (entre R$ 0,01 e R$ 5000,00 com ate 2 casas decimais) para o alimento "
+                                + foodId);
             }
+            normalized.put(foodId, price.setScale(2, RoundingMode.HALF_UP));
         });
-        return customPrices;
+        return Map.copyOf(normalized);
     }
 
     private BigDecimal effectivePrice(FoodItem item, Map<Long, BigDecimal> customPrices) {

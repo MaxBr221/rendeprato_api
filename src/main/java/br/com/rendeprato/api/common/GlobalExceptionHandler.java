@@ -8,6 +8,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -22,6 +23,11 @@ public class GlobalExceptionHandler {
         return buildProblemDetail(HttpStatus.CONFLICT, "Conflito de cadastro", ex.getMessage());
     }
 
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ProblemDetail handleNotFound(ResourceNotFoundException ex) {
+        return buildProblemDetail(HttpStatus.NOT_FOUND, "Recurso nao encontrado", ex.getMessage());
+    }
+
     @ExceptionHandler(UnauthorizedException.class)
     public ProblemDetail handleUnauthorized(UnauthorizedException ex) {
         return buildProblemDetail(HttpStatus.UNAUTHORIZED, "Nao autenticado", ex.getMessage());
@@ -33,6 +39,14 @@ public class GlobalExceptionHandler {
                 HttpStatus.BAD_REQUEST,
                 "Erro de validacao",
                 "Corpo da requisicao invalido ou malformado.");
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ProblemDetail handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return buildProblemDetail(
+                HttpStatus.BAD_REQUEST,
+                "Erro de validacao",
+                "Parametro invalido na requisicao: " + ex.getName());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

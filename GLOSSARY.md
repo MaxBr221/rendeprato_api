@@ -21,7 +21,7 @@ Valor médio estimado em Reais (`R$`) de uma **Unidade Comercial** de um **Alime
 _Avoid_: Preço tabelado, preço fixo
 
 **Preço Personalizado**:
-Valor em Reais (`R$`) informado pelo usuário para substituir o **Preço de Referência** de um **Alimento Comprável** conforme o preço real da prateleira.
+Valor em Reais (`R$`) informado por um visitante em uma simulação pontual ou salvo de forma persistente por um **Usuário** para substituir o **Preço de Referência** de um **Alimento Comprável** conforme o preço real da prateleira da sua região, prevalecendo o valor pontual da simulação quando ambos estiverem presentes.
 _Avoid_: Desconto manual, override
 
 **Proteína por Real**:
