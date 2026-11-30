@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -17,6 +18,7 @@ public record PlanSimulationRequest(
         @NotNull(message = "Informe o orcamento semanal em Reais")
         @DecimalMin(value = "30.00", message = "O orcamento semanal minimo para simulacao e R$ 30,00")
         @DecimalMax(value = "5000.00", message = "O orcamento semanal maximo suportado e R$ 5000,00")
+        @Digits(integer = 4, fraction = 2, message = "O orcamento semanal deve ter no maximo 2 casas decimais")
         BigDecimal weeklyBudgetBrl,
 
         @Schema(description = "Objetivo principal do planejamento", example = "HIPERTROFIA")

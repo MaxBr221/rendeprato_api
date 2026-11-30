@@ -28,6 +28,14 @@ public class GlobalExceptionHandler {
         return buildProblemDetail(HttpStatus.NOT_FOUND, "Recurso nao encontrado", ex.getMessage());
     }
 
+    @ExceptionHandler(ServiceUnavailableException.class)
+    public ProblemDetail handleServiceUnavailable(ServiceUnavailableException ex) {
+        return buildProblemDetail(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "Servico temporariamente indisponivel",
+                ex.getMessage());
+    }
+
     @ExceptionHandler(UnauthorizedException.class)
     public ProblemDetail handleUnauthorized(UnauthorizedException ex) {
         return buildProblemDetail(HttpStatus.UNAUTHORIZED, "Nao autenticado", ex.getMessage());

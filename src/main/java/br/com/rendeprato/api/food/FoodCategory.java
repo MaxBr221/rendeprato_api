@@ -6,5 +6,9 @@ public enum FoodCategory {
     CARBOIDRATO,
     VEGETAL,
     FRUTA,
-    GORDURA_BOA
+    GORDURA_BOA;
+
+    public boolean isProteinFocused() {
+        return this == PROTEINA || this == LEGUMINOSA || this == GORDURA_BOA;
+    }
 }

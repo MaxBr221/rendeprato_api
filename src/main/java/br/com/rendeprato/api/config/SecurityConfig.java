@@ -58,7 +58,11 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/planner/simulate").permitAll()
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/v1/planner/simulate",
+                                "/api/v1/planner/substitutions",
+                                "/api/v1/planner/swap").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/foods/**", "/api/v1/taco/**").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/actuator/health").permitAll()
                         .anyRequest().authenticated())

@@ -44,6 +44,22 @@ _Avoid_: Dieta clínica, carrinho de e-commerce
 Conjunto de quantidades em gramas de itens de **Alimento Comprável** que a pessoa já possui em casa (informado pontualmente na simulação ou salvo de forma persistente pelo **Usuário**), cujos nutrientes contam na **Cesta Semanal** a custo zero sem gerar recompra desnecessária.
 _Avoid_: Estoque comercial, inventário
 
+**Troca Econômica**:
+Substituição de um **Alimento Comprável** presente na **Cesta Semanal** por outro ativo da mesma categoria que respeite cada **Restrição Alimentar** e mantenha o planejamento dentro do orçamento semanal em Reais (`R$`), preservando os demais itens escolhidos e recalculando os totais financeiros e nutricionais.
+_Avoid_: Substituição aleatória, prescrição clínica de equivalentes
+
+**Plano Semanal**:
+Registro persistido de uma **Cesta Semanal** e de sua eventual **Despensa** vinculada a um **Usuário** ao longo do histórico de semanas (em estado ativo ou concluído), preservando quantidades, preços praticados e totais financeiros e nutricionais recalculáveis.
+_Avoid_: Pedido de e-commerce, prescrição clínica fechada
+
+**Modo Mercado**:
+Uso interativo de um **Plano Semanal** ativo dentro do supermercado no qual o **Usuário** marca itens colocados no carrinho e ajusta preços ou quantidades reais de gôndola, acompanhando separadamente o valor já no carrinho e o total previsto frente ao orçamento.
+_Avoid_: Checkout de pagamento, compra online
+
+**Roteiro Culinário**:
+Organização prática das refeições da semana ou do preparo em lote de marmitas gerada a partir estritamente dos itens de **Alimento Comprável** presentes em um **Plano Semanal** salvo, sem inventar ou recalcular preços nem calorias.
+_Avoid_: Cardápio livre, prescrição de dieta clínica
+
 **Usuário**:
 Pessoa cadastrada na plataforma que possui credenciais próprias, papel de acesso e **Preferências Nutricionais** salvas, mantendo acesso anônimo preservado para a primeira simulação.
 _Avoid_: Cliente, aluno, paciente

@@ -1,3 +1,4 @@
+
 # Backlog Oficial do Backend — RendePrato (`rendeprato-api`)
 
 > **Regra de execução:** este backlog deve ser executado **um item por vez**, somente quando solicitado via `/run BACK-XXX` (ex.: `/run BACK-001`). Nunca iniciar o próximo item automaticamente sem comando explícito.
@@ -26,9 +27,9 @@
 | `BACK-003` | Autenticação e Cadastro de Usuários (JWT) | Fase 1 (MVP V1) | `auth` | — | `CONCLUIDO` |
 | `BACK-004` | Preços regionais salvos por usuário | Fase 1 (MVP V1) | `food` | `BACK-003` | `CONCLUIDO` |
 | `BACK-005` | Despensa ("O que já tenho em casa") | Fase 1 (MVP V1) | `planner` | `BACK-001` | `CONCLUIDO` |
-| `BACK-006` | Troca Econômica em 1 Clique | Fase 1 (MVP V1) | `planner` | `BACK-001` | `PENDENTE` |
-| `BACK-007` | Persistência de Cestas, Histórico e Modo Mercado | Fase 1 (MVP V1) | `plan` | `BACK-003`, `BACK-004` | `PENDENTE` |
-| `BACK-008` | Cardápio & Roteiro de Marmitas com Gemini | Fase 1 (MVP V1) | `recipe` | `BACK-007` | `PENDENTE` |
+| `BACK-006` | Troca Econômica em 1 Clique | Fase 1 (MVP V1) | `planner` | `BACK-001` | `CONCLUIDO` |
+| `BACK-007` | Persistência de Cestas, Histórico e Modo Mercado | Fase 1 (MVP V1) | `plan` | `BACK-003`, `BACK-004` | `CONCLUIDO` |
+| `BACK-008` | Cardápio & Roteiro de Marmitas com Gemini | Fase 1 (MVP V1) | `recipe` | `BACK-007` | `CONCLUIDO` |
 | `BACK-009` | Leitor de Encarte de Supermercado com Gemini | Fase 2 (V1.1) | `flyer` | `BACK-001`, `BACK-003` | `PENDENTE` |
 | `BACK-010` | Suporte a múltiplas pessoas na casa (Família) | Fase 2 (V1.1) | `planner` | `BACK-006` | `PENDENTE` |
 | `BACK-011` | Compartilhamento & Exportação (Resumo / WhatsApp / PDF) | Fase 2 (V1.1) | `plan` | `BACK-007`, `BACK-008` | `PENDENTE` |
@@ -119,45 +120,48 @@
 ---
 
 ### `BACK-006` — Troca Econômica em 1 Clique (`planner`)
-- **Status:** `PENDENTE`
+- **Status:** `CONCLUIDO`
+- **Concluído em:** 2026-11-29 — `POST /api/v1/planner/substitutions` e `POST /api/v1/planner/swap` (`BasketSwapService` + `PlannerController` + `SecurityConfig`), equivalência determinística em `BigDecimal` por categoria (`PROTEINA`/`LEGUMINOSA`/`GORDURA_BOA` por proteína, `CARBOIDRATO` por calorias, `VEGETAL`/`FRUTA` por peso), cálculo exato de deltas em `R$`/proteína/kcal, integração automática com preços e despensa salvos quando autenticado, `GLOSSARY.md` atualizado e spec em `.scratch/back-006-troca-economica/`. `mvn test`: 49/49 verdes.
 - **Prioridade:** Alta
 - **Módulo:** `planner`
 - **Depende de:** `BACK-001`
 - **Refinamento recomendado:** Médio (definir critério de equivalência por categoria/proteína e comportamento de bloqueio/substituição)
 - **Descrição:** Endpoint dedicado para sugerir substitutos nutricionais mais baratos ou equivalentes para um item específico da cesta e recalcular toda a cesta mantendo orçamento e metas em `BigDecimal`.
 - **Critérios de aceite:**
-  - [ ] Endpoint para listar alternativas compatíveis de um item da cesta (respeitando restrições `excludedTags` e mostrando impacto em `R$` e proteína).
-  - [ ] Endpoint para aplicar a troca recalculando totais da cesta e retornando a cesta atualizada sem estourar o `weeklyBudgetBrl`.
-  - [ ] Testes cobrindo troca bem-sucedida, restrições respeitadas e caso sem substituto mais barato.
+  - [x] Endpoint para listar alternativas compatíveis de um item da cesta (respeitando restrições `excludedTags` e mostrando impacto em `R$` e proteína).
+  - [x] Endpoint para aplicar a troca recalculando totais da cesta e retornando a cesta atualizada sem estourar o `weeklyBudgetBrl`.
+  - [x] Testes cobrindo troca bem-sucedida, restrições respeitadas e caso sem substituto mais barato.
 
 ---
 
 ### `BACK-007` — Persistência de Cestas, Histórico e Modo Mercado (`plan`)
-- **Status:** `PENDENTE`
+- **Status:** `CONCLUIDO`
+- **Concluído em:** 2026-11-30 — Migration `V9__create_weekly_plans_tables.sql` (`weekly_plans`, `plan_items`, `plan_pantry_items`), módulo `plan` com endpoints autenticados em `/api/v1/plans` (`POST`, `GET` histórico, `GET /{planId}`, `PATCH /{planId}/items/{itemId}` no Modo Mercado com `checkedItemsTotalBrl`, `overBudget` e sincronização opcional em `user_food_prices`, `PATCH /{planId}/status` para concluir/reabrir, `POST /{planId}/duplicate` e `DELETE /{planId}`), isolamento estrito anti-IDOR (`404`), `GLOSSARY.md` atualizado e spec em `.scratch/back-007-persistencia-modo-mercado/`. `mvn test`: 55/55 verdes.
 - **Prioridade:** Alta
 - **Módulo:** `plan`
 - **Depende de:** `BACK-003`, `BACK-004`
 - **Refinamento recomendado:** Médio (`to-spec` para modelar `weekly_plans`, `plan_items`, status de checklist e atualização de preço no mercado)
 - **Descrição:** Salvar planos semanais (`weekly_plans` + `plan_items`), histórico de semanas do usuário, marcação de itens já colocados no carrinho no Modo Mercado e edição de preço ao vivo vinculada ao plano salvo.
 - **Critérios de aceite:**
-  - [ ] Endpoints CRUD/fluxo para salvar uma simulação como plano semanal, listar histórico, abrir detalhes e duplicar/reabrir semana.
-  - [ ] Endpoints para marcar/desmarcar item comprado no carrinho e atualizar preço real de prateleira no plano salvo (recalculando totais com `BigDecimal`).
-  - [ ] Isolamento estrito por dono do plano (usuário A não acessa plano do usuário B).
+  - [x] Endpoints CRUD/fluxo para salvar uma simulação como plano semanal, listar histórico, abrir detalhes e duplicar/reabrir semana.
+  - [x] Endpoints para marcar/desmarcar item comprado no carrinho e atualizar preço real de prateleira no plano salvo (recalculando totais com `BigDecimal`).
+  - [x] Isolamento estrito por dono do plano (usuário A não acessa plano do usuário B).
 
 ---
 
 ### `BACK-008` — Cardápio & Roteiro de Marmitas com Gemini (`recipe`)
-- **Status:** `PENDENTE`
+- **Status:** `CONCLUIDO`
 - **Prioridade:** Alta
 - **Módulo:** `recipe`
 - **Depende de:** `BACK-007`
 - **Refinamento recomendado:** Alto (rodar `grill-with-docs` + `to-spec` para definir formato 7 dias vs. marmitas em lote, prompt estruturado e fallback/cache de Gemini)
 - **Descrição:** Integrar `com.google.genai:google-genai` (`gemini-3.8-flash`) para receber **estritamente** os itens e quantidades já calculados pelo Java e gerar cardápio brasileiro estruturado em JSON (refeições ou roteiro prático de marmitas), **sem jamais inventar preços ou calorias**.
 - **Critérios de aceite:**
-  - [ ] Cliente/serviço Gemini usando SDK oficial `com.google.genai:google-genai` com Structured Output JSON e timeout/tratamento de falha gracioso (`ProblemDetail`).
-  - [ ] Validação determinística garantindo que o cardápio gerado referencia apenas alimentos presentes na cesta calculada.
-  - [ ] Cardápio gerado pode ser persistido junto ao `weekly_plan` para evitar reprocessamento repetido de IA.
-  - [ ] Testes automatizados com mock/stub da camada de IA validando contrato, fallback e persistência.
+  - [x] Cliente/serviço Gemini usando SDK oficial `com.google.genai:google-genai` com Structured Output JSON e timeout/tratamento de falha gracioso (`ProblemDetail`).
+  - [x] Validação determinística garantindo que o cardápio gerado referencia apenas alimentos presentes na cesta calculada.
+  - [x] Cardápio gerado pode ser persistido junto ao `weekly_plan` para evitar reprocessamento repetido de IA.
+  - [x] Testes automatizados com mock/stub da camada de IA validando contrato, fallback e persistência.
+- **Concluído em:** Migration `V10__create_weekly_plan_recipes.sql` (`weekly_plan_recipes` com cache único por `(plan_id, mode)`), integração oficial `GoogleGenAiRecipeClient` com `com.google.genai:google-genai` Structured Output JSON (`Schema`), validação determinística contra compras + despensa (`ServiceUnavailableException` -> `503 ProblemDetail`), endpoints `POST /api/v1/plans/{planId}/recipe` e `GET /api/v1/plans/{planId}/recipe`, glossário atualizado (`Roteiro Culinário`) e suíte completa verde (`mvn test`: 61/61).
 
 ---
 
