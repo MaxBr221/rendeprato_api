@@ -268,7 +268,38 @@ public class WeeklyPlanService {
             List<WeeklyPlanPantryItem> pantryItems
     ) {
         PlanFinancialTotals totals = computeFinancialTotals(plan, items);
+        PlanNutritionSnapshot snapshot = aggregatePlanItems(items, pantryItems);
 
+        List<String> notes = buildNotes(plan, totals, snapshot.dailyProtein());
+
+        return new WeeklyPlanDetailResponse(
+                plan.getId(),
+                plan.getTitle(),
+                plan.getStatus(),
+                plan.getGoal(),
+                plan.getWeeklyBudgetBrl(),
+                totals.estimatedTotalBrl(),
+                totals.checkedItemsTotalBrl(),
+                totals.remainingBudgetBrl(),
+                totals.overBudget(),
+                items.size(),
+                totals.checkedItemsCount(),
+                plan.getTargetDailyProteinGrams(),
+                snapshot.dailyProtein(),
+                snapshot.dailyCalories(),
+                plan.getExcludedTags(),
+                snapshot.items(),
+                snapshot.pantryItemsUsed(),
+                notes,
+                plan.getCreatedAt(),
+                plan.getUpdatedAt());
+    }
+
+    static PlanNutritionSnapshot aggregatePlanItems(
+            List<WeeklyPlanItem> items,
+            List<WeeklyPlanPantryItem> pantryItems
+    ) {
+        BigDecimal totalBrl = BigDecimal.ZERO;
         BigDecimal weeklyProtein = BigDecimal.ZERO;
         BigDecimal weeklyCalories = BigDecimal.ZERO;
 
@@ -277,6 +308,8 @@ public class WeeklyPlanService {
             FoodItem food = item.getFood();
             BigDecimal itemProtein = food.proteinInUnit().multiply(BigDecimal.valueOf(item.getQuantity()));
             BigDecimal itemKcal = food.kcalInUnit().multiply(BigDecimal.valueOf(item.getQuantity()));
+            BigDecimal itemTotalBrl = item.totalPriceBrl();
+            totalBrl = totalBrl.add(itemTotalBrl);
             weeklyProtein = weeklyProtein.add(itemProtein);
             weeklyCalories = weeklyCalories.add(itemKcal);
 
@@ -289,7 +322,7 @@ public class WeeklyPlanService {
                     item.getQuantity(),
                     food.getUnitLabel(),
                     item.getUnitPriceBrl(),
-                    item.totalPriceBrl(),
+                    itemTotalBrl,
                     itemProtein.setScale(1, RoundingMode.HALF_UP),
                     itemKcal.setScale(0, RoundingMode.HALF_UP),
                     item.isChecked()));
@@ -318,29 +351,21 @@ public class WeeklyPlanService {
         BigDecimal dailyProtein = weeklyProtein.divide(DAYS_IN_WEEK, 1, RoundingMode.HALF_UP);
         BigDecimal dailyCalories = weeklyCalories.divide(DAYS_IN_WEEK, 0, RoundingMode.HALF_UP);
 
-        List<String> notes = buildNotes(plan, totals, dailyProtein);
-
-        return new WeeklyPlanDetailResponse(
-                plan.getId(),
-                plan.getTitle(),
-                plan.getStatus(),
-                plan.getGoal(),
-                plan.getWeeklyBudgetBrl(),
-                totals.estimatedTotalBrl(),
-                totals.checkedItemsTotalBrl(),
-                totals.remainingBudgetBrl(),
-                totals.overBudget(),
-                items.size(),
-                totals.checkedItemsCount(),
-                plan.getTargetDailyProteinGrams(),
+        return new PlanNutritionSnapshot(
+                totalBrl.setScale(2, RoundingMode.HALF_UP),
                 dailyProtein,
                 dailyCalories,
-                plan.getExcludedTags(),
                 List.copyOf(itemResponses),
-                List.copyOf(pantryResponses),
-                notes,
-                plan.getCreatedAt(),
-                plan.getUpdatedAt());
+                List.copyOf(pantryResponses));
+    }
+
+    record PlanNutritionSnapshot(
+            BigDecimal estimatedTotalBrl,
+            BigDecimal dailyProtein,
+            BigDecimal dailyCalories,
+            List<WeeklyPlanItemResponse> items,
+            List<PantryItemUsedResponse> pantryItemsUsed
+    ) {
     }
 
     private PlanFinancialTotals computeFinancialTotals(WeeklyPlan plan, List<WeeklyPlanItem> items) {

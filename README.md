@@ -14,12 +14,12 @@ Backend oficial do **RendePrato** — otimizador de compras saudáveis e cardáp
 ## Estrutura Inicial dos Módulos
 
 - `auth/`: cadastro, login, refresh token com rotação (`ADR-0002`), logout e perfil/preferências do usuário (`/api/v1/users/me`).
-- `config/`: segurança stateless JWT HS256, CORS unificado (preparado para Vite em `http://localhost:5173`), OpenAPI (`bearerAuth`) e propriedades da Gemini API.
+- `config/`: segurança stateless JWT HS256, Rate Limiting por IP/usuário (`RateLimitingFilter`, `429 ProblemDetail`), CORS unificado (preparado para Vite em `http://localhost:5173`), OpenAPI (`bearerAuth`) e propriedades da Gemini API.
 - `food/`: catálogo de alimentos brasileiros (macros por 100g, unidade de compra, preço de referência em R$, tags de restrição, proteína por Real) e tabela de preços personalizados por usuário (`/api/v1/users/me/food-prices`).
-- `planner/`: motor determinístico em `BigDecimal` que monta a cesta otimizada, desconta itens da despensa (`/api/v1/users/me/pantry` ou `pantryItems`) e executa a Troca Econômica em 1 clique (`/api/v1/planner/substitutions` e `/api/v1/planner/swap`).
-- `plan/`: persistência de planos semanais, histórico do usuário, duplicação/conclusão de semana e Modo Mercado (`/api/v1/plans`).
+- `planner/`: motor determinístico em `BigDecimal` que monta a cesta otimizada (suportando múltiplos moradores/perfis familiares via `householdSize` / `householdProfiles` e prioridade promocional), desconta itens da despensa (`/api/v1/users/me/pantry` ou `pantryItems`) e executa a Troca Econômica em 1 clique (`/api/v1/planner/substitutions` e `/api/v1/planner/swap`).
 - `plan/`: persistência de planos semanais (`/api/v1/plans`), histórico, duplicação/conclusão e Modo Mercado (checklist de carrinho e edição de preço/quantidade na gôndola).
 - `recipe/`: geração e cache persistido de Roteiro Culinário (`MARMITAS_LOTE` / `CARDAPIO_7_DIAS`) via Gemini Structured Output JSON (`/api/v1/plans/{planId}/recipe`).
+- `flyer/`: leitor multimodal de encartes de supermercado via Gemini (`/api/v1/flyer/extract`) com validação de imagem (JPEG/PNG/WebP até 5 MB) e matching determinístico ao catálogo.
 - `common/`: tratamento padronizado de erros HTTP com `ProblemDetail` (RFC 7807).
 
 ## Como Rodar Localmente
@@ -51,7 +51,9 @@ mvn spring-boot:run -Dspring-boot.run.profiles=dev
 - **Despensa do usuário (JWT Bearer):** `GET /api/v1/users/me/pantry`, `PUT /api/v1/users/me/pantry`, `DELETE /api/v1/users/me/pantry/{foodId}`, `DELETE /api/v1/users/me/pantry`
 - **Planos Semanais e Modo Mercado (JWT Bearer):** `POST /api/v1/plans`, `GET /api/v1/plans`, `GET /api/v1/plans/{planId}`, `PATCH /api/v1/plans/{planId}/items/{itemId}`, `PATCH /api/v1/plans/{planId}/status`, `POST /api/v1/plans/{planId}/duplicate`, `DELETE /api/v1/plans/{planId}`
 - **Planos semanais e Modo Mercado (JWT Bearer):** `POST /api/v1/plans`, `GET /api/v1/plans`, `GET /api/v1/plans/{planId}`, `PATCH /api/v1/plans/{planId}/items/{itemId}`, `PATCH /api/v1/plans/{planId}/status`, `POST /api/v1/plans/{planId}/duplicate`, `DELETE /api/v1/plans/{planId}`
+- **Compartilhamento e Exportação:** `POST /api/v1/plans/{planId}/share`, `DELETE /api/v1/plans/{planId}/share`, `GET /api/v1/plans/{planId}/export/whatsapp`, `GET /api/v1/plans/{planId}/export/pdf` e consulta pública `GET /api/v1/shared/{shareToken}`
 - **Roteiro Culinário com Gemini (JWT Bearer):** `POST /api/v1/plans/{planId}/recipe`, `GET /api/v1/plans/{planId}/recipe`
+- **Leitor de Encarte com Gemini (JWT Bearer):** `POST /api/v1/flyer/extract` (`multipart/form-data`, campo `file`)
 - **Catálogo de alimentos compráveis:** `GET /api/v1/foods` (filtros opcionais `?category=`, `?q=` e `?excludedTags=`)
 - **Melhor custo-benefício proteico:** `GET /api/v1/foods/best-protein-value` (filtro opcional `?limit=`)
 - **Referência oficial Tabela TACO (597 itens):** `GET /api/v1/taco` (paginado: `?page=0&size=20&q=&category=`)

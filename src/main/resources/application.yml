@@ -2,6 +2,11 @@ spring:
   application:
     name: rendeprato-api
 
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/rendeprato}
     username: ${DB_USER:rendeprato}
@@ -37,6 +42,12 @@ rendeprato:
   gemini:
     api-key: ${GEMINI_API_KEY:}
     model: ${GEMINI_MODEL:gemini-3.8-flash}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    window-seconds: ${RATE_LIMIT_WINDOW_SECONDS:60}
+    public-max-requests: ${RATE_LIMIT_PUBLIC_MAX:30}
+    ai-max-requests: ${RATE_LIMIT_AI_MAX:10}
+    max-buckets: ${RATE_LIMIT_MAX_BUCKETS:10000}
   security:
     jwt:
       secret: ${JWT_SECRET:}

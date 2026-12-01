@@ -9,6 +9,9 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -55,6 +58,30 @@ public class GlobalExceptionHandler {
                 HttpStatus.BAD_REQUEST,
                 "Erro de validacao",
                 "Parametro invalido na requisicao: " + ex.getName());
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ProblemDetail handleMaxUploadSize(MaxUploadSizeExceededException ex) {
+        return buildProblemDetail(
+                HttpStatus.PAYLOAD_TOO_LARGE,
+                "Arquivo excede o tamanho maximo",
+                "O arquivo enviado excede o limite maximo permitido (5 MB).");
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ProblemDetail handleMissingPart(MissingServletRequestPartException ex) {
+        return buildProblemDetail(
+                HttpStatus.BAD_REQUEST,
+                "Erro de validacao",
+                "Parte obrigatoria ausente no upload multipart: " + ex.getRequestPartName());
+    }
+
+    @ExceptionHandler(MultipartException.class)
+    public ProblemDetail handleMultipartError(MultipartException ex) {
+        return buildProblemDetail(
+                HttpStatus.BAD_REQUEST,
+                "Erro de upload multipart",
+                "Nao foi possivel processar a requisicao multipart enviada.");
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

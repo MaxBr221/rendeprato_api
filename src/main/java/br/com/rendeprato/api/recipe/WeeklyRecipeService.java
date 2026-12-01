@@ -172,6 +172,12 @@ public class WeeklyRecipeService {
         return toResponse(plan.getId(), entity, true);
     }
 
+    @Transactional(readOnly = true)
+    public Optional<WeeklyRecipeResponse> findLatestForPlan(Long planId) {
+        return weeklyPlanRecipeRepository.findFirstByPlanIdOrderByUpdatedAtDesc(planId)
+                .map(entity -> toResponse(planId, entity, true));
+    }
+
     private Map<Long, AllowedPlanFood> collectAllowedPlanFoods(Long planId) {
         Map<Long, Integer> gramsByFoodId = new LinkedHashMap<>();
         Map<Long, FoodItem> foodsById = new LinkedHashMap<>();

@@ -14,6 +14,8 @@ spring:
     locations: classpath:db/migration
 
 rendeprato:
+  rate-limit:
+    enabled: false
   security:
     jwt:
       secret: test-only-rendeprato-jwt-secret-key-with-at-least-32-bytes

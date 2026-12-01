@@ -279,6 +279,116 @@ class ShoppingBasketOptimizerServiceTest {
         assertThat(response.estimatedDailyCalories()).isEqualByComparingTo("1357");
     }
 
+    @Test
+    void shouldPrioritizePromotionalFoodIdsWithinBudgetWithoutBypassingExcludedTags() {
+        when(foodRepository.findByActiveTrueOrderByNameAsc()).thenReturn(nutritionalRestrictionCatalog());
+
+        // Sem promocao, Peito de frango (id=2, R$ 21,90) tem melhor proteina/R$ que Sardinha (id=1, peixe).
+        // Com promotionalFoodIds = [1, 4], Arroz integral (id=4, R$ 7,99) deve vencer Arroz branco (id=3, R$ 6,49)
+        // enquanto Sardinha (id=1, tag peixe) continua excluida por excludedTags=["peixe"].
+        PlanSimulationRequest request = new PlanSimulationRequest(
+                new BigDecimal("80.00"),
+                GoalType.ECONOMIA_SAUDAVEL,
+                90,
+                List.of("peixe"),
+                null,
+                null,
+                List.of(1L, 4L));
+
+        PlanSimulationResponse response = service.simulate(request);
+
+        assertThat(response.estimatedTotalBrl()).isLessThanOrEqualTo(new BigDecimal("80.00"));
+        assertThat(response.shoppingList())
+                .extracting(ShoppingBasketItemResponse::foodId)
+                .contains(4L)
+                .doesNotContain(1L);
+    }
+
+    @Test
+    void shouldDefaultToSinglePersonHouseholdMetrics() {
+        when(foodRepository.findByActiveTrueOrderByNameAsc()).thenReturn(nutritionalRestrictionCatalog());
+
+        PlanSimulationResponse single = service.simulate(new PlanSimulationRequest(
+                new BigDecimal("90.00"), GoalType.HIPERTROFIA, 110, List.of(), null));
+
+        assertThat(single.householdSize()).isEqualTo(1);
+        assertThat(single.perPersonDailyProteinGrams()).isEqualByComparingTo(single.estimatedDailyProteinGrams());
+        assertThat(single.perPersonWeeklyCostBrl()).isEqualByComparingTo(single.estimatedTotalBrl());
+    }
+
+    @Test
+    void shouldSumCoupleProfilesAndUnionExcludedTags() {
+        when(foodRepository.findByActiveTrueOrderByNameAsc()).thenReturn(nutritionalRestrictionCatalog());
+
+        PlanSimulationResponse couple = service.simulate(new PlanSimulationRequest(
+                new BigDecimal("220.00"),
+                GoalType.ECONOMIA_SAUDAVEL,
+                null,
+                List.of(),
+                null,
+                null,
+                null,
+                null,
+                List.of(
+                        new HouseholdMemberProfileRequest("Adulto 1", GoalType.HIPERTROFIA, 110, List.of("peixe")),
+                        new HouseholdMemberProfileRequest("Adulto 2", GoalType.EMAGRECIMENTO, 80, List.of("lactose")))));
+
+        assertThat(couple.householdSize()).isEqualTo(2);
+        assertThat(couple.targetDailyProteinGrams()).isEqualTo(190);
+        assertThat(couple.estimatedTotalBrl()).isLessThanOrEqualTo(new BigDecimal("220.00"));
+        assertThat(couple.shoppingList())
+                .extracting(ShoppingBasketItemResponse::foodId)
+                .doesNotContain(1L, 5L);
+    }
+
+    @Test
+    void shouldConsolidateWholePackagesForFourPersonFamilyWithinBudget() {
+        when(foodRepository.findByActiveTrueOrderByNameAsc()).thenReturn(nutritionalRestrictionCatalog());
+
+        PlanSimulationResponse family = service.simulate(new PlanSimulationRequest(
+                new BigDecimal("400.00"),
+                GoalType.HIPERTROFIA,
+                100,
+                List.of("peixe", "lactose"),
+                null,
+                null,
+                null,
+                4,
+                null));
+
+        assertThat(family.householdSize()).isEqualTo(4);
+        assertThat(family.targetDailyProteinGrams()).isEqualTo(400);
+        assertThat(family.estimatedTotalBrl()).isLessThanOrEqualTo(new BigDecimal("400.00"));
+        assertThat(family.perPersonWeeklyCostBrl())
+                .isEqualByComparingTo(family.estimatedTotalBrl().divide(BigDecimal.valueOf(4), 2, java.math.RoundingMode.HALF_UP));
+        assertThat(family.perPersonDailyProteinGrams())
+                .isEqualByComparingTo(family.estimatedDailyProteinGrams().divide(BigDecimal.valueOf(4), 1, java.math.RoundingMode.HALF_UP));
+        assertThat(family.shoppingList())
+                .anySatisfy(item -> assertThat(item.quantity()).isGreaterThan(3));
+    }
+
+    @Test
+    void shouldRejectMismatchedHouseholdSizeAndProfiles() {
+        when(foodRepository.findByActiveTrueOrderByNameAsc()).thenReturn(nutritionalRestrictionCatalog());
+
+        PlanSimulationRequest invalidMismatch = new PlanSimulationRequest(
+                new BigDecimal("150.00"),
+                GoalType.ECONOMIA_SAUDAVEL,
+                null,
+                List.of(),
+                null,
+                null,
+                null,
+                3,
+                List.of(
+                        new HouseholdMemberProfileRequest("Pessoa 1", GoalType.ECONOMIA_SAUDAVEL, 90, List.of()),
+                        new HouseholdMemberProfileRequest("Pessoa 2", GoalType.ECONOMIA_SAUDAVEL, 90, List.of())));
+
+        assertThatThrownBy(() -> service.simulate(invalidMismatch))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("householdSize");
+    }
+
     private List<FoodItem> nutritionalRestrictionCatalog() {
         return List.of(
                 food(1L, "Sardinha em lata drenada", FoodCategory.PROTEINA, MarketSection.MERCEARIA,

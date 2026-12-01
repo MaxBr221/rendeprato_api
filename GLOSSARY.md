@@ -60,6 +60,18 @@ _Avoid_: Checkout de pagamento, compra online
 Organização prática das refeições da semana ou do preparo em lote de marmitas gerada a partir estritamente dos itens de **Alimento Comprável** presentes em um **Plano Semanal** salvo, sem inventar ou recalcular preços nem calorias.
 _Avoid_: Cardápio livre, prescrição de dieta clínica
 
+**Encarte Promocional**:
+Imagem de folheto ou anúncio de supermercado enviada pelo **Usuário** para extração multimodal de produtos, preços e unidades comerciais, gerando sugestões de vínculo com **Alimento Comprável**, **Preço Personalizado** e prioridade promocional para revisão antes da simulação da **Cesta Semanal**.
+_Avoid_: Cupom fiscal contábil, tabela de preços oficial do mercado
+
+**Perfil Familiar**:
+Conjunto opcional de moradores informados na simulação da **Cesta Semanal** (`householdSize` e/ou `householdProfiles`), cujas metas nutricionais são somadas e cujas **Restrições Alimentares** são unidas para gerar uma lista de compras única consolidada em **Unidades Comerciais** inteiras dentro do orçamento familiar total.
+_Avoid_: Carrinhos separados por pessoa, divisão clínica individualizada de pratos
+
+**Resumo Compartilhável**:
+Snapshot público somente leitura de um **Plano Semanal** acessado por token aleatório sem expor dados pessoais do **Usuário**, acompanhado de exportação formatada para WhatsApp e PDF com lista por **Setor de Mercado**, eventual **Roteiro Culinário** e aviso educativo CFN.
+_Avoid_: Perfil público do usuário, exposição de e-mail ou credenciais
+
 **Usuário**:
 Pessoa cadastrada na plataforma que possui credenciais próprias, papel de acesso e **Preferências Nutricionais** salvas, mantendo acesso anônimo preservado para a primeira simulação.
 _Avoid_: Cliente, aluno, paciente

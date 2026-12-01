@@ -93,14 +93,15 @@ public class ShoppingBasketOptimizerService {
         Map<Long, FoodItem> activeFoodsById = allActiveFoods.stream()
                 .collect(Collectors.toMap(FoodItem::getId, Function.identity()));
 
-        Set<String> normalizedExclusions = FoodItem.normalizeTags(request.excludedTags());
+        HouseholdResolution household = resolveHousehold(request);
+        Set<String> normalizedExclusions = household.combinedExcludedTags();
         PantryResolution pantry = resolveEffectivePantry(
                 request.pantryItems(),
                 savedUserPantryGrams,
                 activeFoodsById,
                 normalizedExclusions);
 
-        List<FoodItem> eligibleFoods = FoodItem.excludeRestricted(allActiveFoods, request.excludedTags());
+        List<FoodItem> eligibleFoods = FoodItem.excludeRestricted(allActiveFoods, List.copyOf(normalizedExclusions));
         Map<Long, BigDecimal> customPrices = resolveEffectivePrices(
                 savedUserPricesBrl,
                 request.customPricesBrl());
@@ -109,9 +110,11 @@ public class ShoppingBasketOptimizerService {
             throw new BusinessRuleException("Nenhum alimento ativo atende aos filtros informados.");
         }
 
-        int targetDailyProtein = resolveTargetDailyProtein(request.dailyProteinTargetGrams(), request.goal());
+        Set<Long> promotionalFoodIds = normalizePromotionalIds(request.promotionalFoodIds(), activeFoodsById);
 
-        Map<FoodCategory, List<FoodItem>> byCategory = groupAndRankByCategory(eligibleFoods, customPrices);
+        int targetDailyProtein = household.targetDailyProteinGrams();
+
+        Map<FoodCategory, List<FoodItem>> byCategory = groupAndRankByCategory(eligibleFoods, customPrices, promotionalFoodIds);
         List<FoodItem> baseCandidates = pickBalancedCandidates(byCategory);
 
         Map<Long, Integer> quantities = new LinkedHashMap<>();
@@ -136,7 +139,8 @@ public class ShoppingBasketOptimizerService {
                 totalSpent,
                 request.weeklyBudgetBrl(),
                 targetDailyProtein,
-                request.goal());
+                request.goal(),
+                household.householdSize());
 
         return buildBasketResponse(
                 request.goal(),
@@ -148,7 +152,46 @@ public class ShoppingBasketOptimizerService {
                 customPrices,
                 totalSpent,
                 eligibleFoods,
-                activeFoodsById);
+                activeFoodsById,
+                household.householdSize());
+    }
+
+    private HouseholdResolution resolveHousehold(PlanSimulationRequest request) {
+        List<HouseholdMemberProfileRequest> profiles = request.householdProfiles();
+        boolean hasProfiles = profiles != null && !profiles.isEmpty();
+
+        if (request.householdSize() != null && hasProfiles && request.householdSize() != profiles.size()) {
+            throw new BusinessRuleException(
+                    "householdSize (" + request.householdSize() + ") deve corresponder a quantidade de perfis em householdProfiles ("
+                            + profiles.size() + ").");
+        }
+
+        int householdSize = hasProfiles
+                ? profiles.size()
+                : (request.householdSize() != null ? request.householdSize() : 1);
+
+        Set<String> combinedTags = new HashSet<>(FoodItem.normalizeTags(request.excludedTags()));
+        int totalDailyProtein;
+        if (hasProfiles) {
+            int sum = 0;
+            for (HouseholdMemberProfileRequest profile : profiles) {
+                GoalType memberGoal = profile.goal() != null ? profile.goal() : request.goal();
+                sum += resolveTargetDailyProtein(profile.dailyProteinTargetGrams(), memberGoal);
+                combinedTags.addAll(FoodItem.normalizeTags(profile.excludedTags()));
+            }
+            totalDailyProtein = sum;
+        } else {
+            totalDailyProtein = resolveTargetDailyProtein(request.dailyProteinTargetGrams(), request.goal()) * householdSize;
+        }
+
+        return new HouseholdResolution(householdSize, totalDailyProtein, Set.copyOf(combinedTags));
+    }
+
+    private record HouseholdResolution(
+            int householdSize,
+            int targetDailyProteinGrams,
+            Set<String> combinedExcludedTags
+    ) {
     }
 
     int resolveTargetDailyProtein(Integer requestedTarget, GoalType goal) {
@@ -287,27 +330,43 @@ public class ShoppingBasketOptimizerService {
         return item.kcalInUnit().divide(price, 2, RoundingMode.HALF_UP);
     }
 
+    private Set<Long> normalizePromotionalIds(List<Long> promotionalFoodIds, Map<Long, FoodItem> activeFoodsById) {
+        if (promotionalFoodIds == null || promotionalFoodIds.isEmpty()) {
+            return Set.of();
+        }
+        Set<Long> valid = new HashSet<>();
+        for (Long foodId : promotionalFoodIds) {
+            if (foodId != null && activeFoodsById.containsKey(foodId)) {
+                valid.add(foodId);
+            }
+        }
+        return Set.copyOf(valid);
+    }
+
     private Map<FoodCategory, List<FoodItem>> groupAndRankByCategory(
             List<FoodItem> eligibleFoods,
-            Map<Long, BigDecimal> customPrices) {
+            Map<Long, BigDecimal> customPrices,
+            Set<Long> promotionalFoodIds) {
         Map<FoodCategory, List<FoodItem>> grouped = new EnumMap<>(FoodCategory.class);
         for (FoodCategory category : FoodCategory.values()) {
             grouped.put(category, new ArrayList<>());
         }
         eligibleFoods.forEach(food -> grouped.get(food.getCategory()).add(food));
 
-        Comparator<FoodItem> proteinRank = Comparator
-                .comparing((FoodItem f) -> effectiveProteinPerReal(f, customPrices))
-                .reversed()
+        Comparator<FoodItem> promoFirst = Comparator
+                .comparing((FoodItem f) -> promotionalFoodIds.contains(f.getId()))
+                .reversed();
+
+        Comparator<FoodItem> proteinRank = promoFirst
+                .thenComparing(Comparator.comparing((FoodItem f) -> effectiveProteinPerReal(f, customPrices)).reversed())
                 .thenComparing(FoodItem::getName);
 
-        Comparator<FoodItem> energyRank = Comparator
-                .comparing((FoodItem f) -> effectiveKcalPerReal(f, customPrices))
-                .reversed()
+        Comparator<FoodItem> energyRank = promoFirst
+                .thenComparing(Comparator.comparing((FoodItem f) -> effectiveKcalPerReal(f, customPrices)).reversed())
                 .thenComparing(FoodItem::getName);
 
-        Comparator<FoodItem> priceRank = Comparator
-                .comparing((FoodItem f) -> effectivePrice(f, customPrices))
+        Comparator<FoodItem> priceRank = promoFirst
+                .thenComparing(f -> effectivePrice(f, customPrices))
                 .thenComparing(FoodItem::getName);
 
         grouped.get(FoodCategory.PROTEINA).sort(proteinRank);
@@ -372,7 +431,8 @@ public class ShoppingBasketOptimizerService {
             BigDecimal initialSpent,
             BigDecimal weeklyBudget,
             int targetDailyProtein,
-            GoalType goal) {
+            GoalType goal,
+            int householdSize) {
         BigDecimal totalSpent = initialSpent;
 
         List<FoodItem> proteinReinforcement = eligibleFoods.stream()
@@ -387,7 +447,7 @@ public class ShoppingBasketOptimizerService {
                 .sorted(Comparator.comparing((FoodItem f) -> effectiveKcalPerReal(f, customPrices)).reversed())
                 .toList();
 
-        while (shouldKeepReinforcing(quantities, byId, pantry, targetDailyProtein, goal)) {
+        while (shouldKeepReinforcing(quantities, byId, pantry, targetDailyProtein, goal, householdSize)) {
             BigDecimal dailyProtein = calculateDailyProtein(quantities, byId, pantry.weeklyProteinGrams());
             List<FoodItem> priorityPool = (dailyProtein.compareTo(BigDecimal.valueOf(targetDailyProtein)) < 0
                     || goal == GoalType.HIPERTROFIA)
@@ -400,7 +460,8 @@ public class ShoppingBasketOptimizerService {
                     pantry.effectiveGramsByFoodId(),
                     customPrices,
                     totalSpent,
-                    weeklyBudget);
+                    weeklyBudget,
+                    householdSize);
             if (chosen == null && priorityPool != generalReinforcement) {
                 chosen = findFirstAffordableReinforcement(
                         generalReinforcement,
@@ -408,7 +469,8 @@ public class ShoppingBasketOptimizerService {
                         pantry.effectiveGramsByFoodId(),
                         customPrices,
                         totalSpent,
-                        weeklyBudget);
+                        weeklyBudget,
+                        householdSize);
             }
 
             if (chosen == null) {
@@ -426,14 +488,15 @@ public class ShoppingBasketOptimizerService {
             Map<Long, FoodItem> byId,
             PantryResolution pantry,
             int targetDailyProtein,
-            GoalType goal) {
+            GoalType goal,
+            int householdSize) {
         BigDecimal dailyProtein = calculateDailyProtein(quantities, byId, pantry.weeklyProteinGrams());
         if (dailyProtein.compareTo(BigDecimal.valueOf(targetDailyProtein)) < 0) {
             return true;
         }
         return goal != GoalType.EMAGRECIMENTO
                 && calculateDailyCalories(quantities, byId, pantry.weeklyCalories())
-                        .compareTo(BigDecimal.valueOf(2200)) < 0;
+                        .compareTo(BigDecimal.valueOf(2200L * householdSize)) < 0;
     }
 
     private FoodItem findFirstAffordableReinforcement(
@@ -442,11 +505,12 @@ public class ShoppingBasketOptimizerService {
             Map<Long, Integer> effectivePantryGrams,
             Map<Long, BigDecimal> customPrices,
             BigDecimal totalSpent,
-            BigDecimal weeklyBudget) {
+            BigDecimal weeklyBudget,
+            int householdSize) {
         for (FoodItem candidate : pool) {
             int currentQty = quantities.getOrDefault(candidate.getId(), 0);
             BigDecimal price = effectivePrice(candidate, customPrices);
-            if (canPurchaseAdditionalUnit(candidate, currentQty, effectivePantryGrams)
+            if (canPurchaseAdditionalUnit(candidate, currentQty, effectivePantryGrams, householdSize)
                     && totalSpent.add(price).compareTo(weeklyBudget) <= 0) {
                 return candidate;
             }
@@ -458,9 +522,17 @@ public class ShoppingBasketOptimizerService {
             FoodItem candidate,
             int currentPurchasedQty,
             Map<Long, Integer> effectivePantryGrams) {
-        int capUnits = candidate.getUnitGrams() <= SMALL_PACKAGE_GRAMS
+        return maxAdditionalPurchasableUnits(candidate, currentPurchasedQty, effectivePantryGrams, 1);
+    }
+
+    int maxAdditionalPurchasableUnits(
+            FoodItem candidate,
+            int currentPurchasedQty,
+            Map<Long, Integer> effectivePantryGrams,
+            int householdSize) {
+        int capUnits = (candidate.getUnitGrams() <= SMALL_PACKAGE_GRAMS
                 ? SMALL_PACKAGE_MAX_UNITS
-                : STANDARD_MAX_UNITS;
+                : STANDARD_MAX_UNITS) * Math.max(1, householdSize);
         int maxWeeklyGrams = capUnits * candidate.getUnitGrams();
         int currentTotalGrams = effectivePantryGrams.getOrDefault(candidate.getId(), 0)
                 + (currentPurchasedQty * candidate.getUnitGrams());
@@ -472,7 +544,15 @@ public class ShoppingBasketOptimizerService {
             FoodItem candidate,
             int currentPurchasedQty,
             Map<Long, Integer> effectivePantryGrams) {
-        return maxAdditionalPurchasableUnits(candidate, currentPurchasedQty, effectivePantryGrams) >= 1;
+        return canPurchaseAdditionalUnit(candidate, currentPurchasedQty, effectivePantryGrams, 1);
+    }
+
+    private boolean canPurchaseAdditionalUnit(
+            FoodItem candidate,
+            int currentPurchasedQty,
+            Map<Long, Integer> effectivePantryGrams,
+            int householdSize) {
+        return maxAdditionalPurchasableUnits(candidate, currentPurchasedQty, effectivePantryGrams, householdSize) >= 1;
     }
 
     private BigDecimal calculateDailyProtein(
@@ -510,6 +590,32 @@ public class ShoppingBasketOptimizerService {
             BigDecimal totalSpent,
             List<FoodItem> eligibleFoods,
             Map<Long, FoodItem> byId) {
+        return buildBasketResponse(
+                goal,
+                weeklyBudgetBrl,
+                targetDailyProtein,
+                hasRestrictions,
+                quantities,
+                pantry,
+                customPrices,
+                totalSpent,
+                eligibleFoods,
+                byId,
+                1);
+    }
+
+    PlanSimulationResponse buildBasketResponse(
+            GoalType goal,
+            BigDecimal weeklyBudgetBrl,
+            int targetDailyProtein,
+            boolean hasRestrictions,
+            Map<Long, Integer> quantities,
+            PantryResolution pantry,
+            Map<Long, BigDecimal> customPrices,
+            BigDecimal totalSpent,
+            List<FoodItem> eligibleFoods,
+            Map<Long, FoodItem> byId,
+            int householdSize) {
         Optional<String> narrowPoolWarning = buildNarrowPoolWarning(eligibleFoods, hasRestrictions);
 
         List<ShoppingBasketItemResponse> shoppingList = quantities.entrySet().stream()
@@ -544,17 +650,25 @@ public class ShoppingBasketOptimizerService {
                 pantry.ignoredRestrictedCount(),
                 narrowPoolWarning);
 
+        BigDecimal normalizedTotalSpent = totalSpent.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal divisor = BigDecimal.valueOf(Math.max(1, householdSize));
+        BigDecimal perPersonDailyProtein = dailyProtein.divide(divisor, 1, RoundingMode.HALF_UP);
+        BigDecimal perPersonWeeklyCost = normalizedTotalSpent.divide(divisor, 2, RoundingMode.HALF_UP);
+
         return new PlanSimulationResponse(
                 goal,
                 weeklyBudgetBrl.setScale(2, RoundingMode.HALF_UP),
-                totalSpent.setScale(2, RoundingMode.HALF_UP),
+                normalizedTotalSpent,
                 remaining,
                 targetDailyProtein,
                 dailyProtein,
                 dailyCalories,
                 shoppingList,
                 pantry.pantryItemsUsed(),
-                notes);
+                notes,
+                householdSize,
+                perPersonDailyProtein,
+                perPersonWeeklyCost);
     }
 
     private Optional<String> buildNarrowPoolWarning(List<FoodItem> eligibleFoods, boolean hasRestrictions) {

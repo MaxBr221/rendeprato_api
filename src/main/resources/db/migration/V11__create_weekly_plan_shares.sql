@@ -1,0 +1,6 @@
+CREATE TABLE weekly_plan_shares (
+    id BIGSERIAL PRIMARY KEY,
+    plan_id BIGINT NOT NULL UNIQUE REFERENCES weekly_plans(id) ON DELETE CASCADE,
+    share_token VARCHAR(64) NOT NULL UNIQUE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL
+);

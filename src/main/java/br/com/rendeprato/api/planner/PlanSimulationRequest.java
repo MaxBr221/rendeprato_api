@@ -38,7 +38,20 @@ public record PlanSimulationRequest(
 
         @Schema(description = "Lista opcional de itens ja disponiveis na Despensa em gramas (quando omitida por usuario autenticado, usa a despensa salva)")
         @Size(max = 200, message = "A despensa suporta no maximo 200 itens por simulacao")
-        List<@Valid @NotNull(message = "Item da despensa nao pode ser nulo") PantryItemRequest> pantryItems
+        List<@Valid @NotNull(message = "Item da despensa nao pode ser nulo") PantryItemRequest> pantryItems,
+
+        @Schema(description = "IDs opcionais de alimentos em promocao (ex: extraidos de encarte) para priorizar na selecao dentro do orcamento")
+        @Size(max = 200, message = "A lista de promocoes suporta no maximo 200 itens por simulacao")
+        List<@NotNull(message = "ID promocional nao pode ser nulo") Long> promotionalFoodIds,
+
+        @Schema(description = "Quantidade de pessoas na casa (1 a 10, padrao 1)", example = "2")
+        @Min(value = 1, message = "A quantidade de pessoas na casa deve ser no minimo 1")
+        @Max(value = 10, message = "A quantidade de pessoas na casa suporta no maximo 10 moradores")
+        Integer householdSize,
+
+        @Schema(description = "Perfis individuais opcionais dos moradores para somar metas e unir restricoes")
+        @Size(max = 10, message = "A simulacao suporta no maximo 10 perfis familiares")
+        List<@Valid @NotNull(message = "Perfil familiar nao pode ser nulo") HouseholdMemberProfileRequest> householdProfiles
 ) {
 
     public PlanSimulationRequest(
@@ -48,6 +61,29 @@ public record PlanSimulationRequest(
             List<String> excludedTags,
             Map<Long, BigDecimal> customPricesBrl
     ) {
-        this(weeklyBudgetBrl, goal, dailyProteinTargetGrams, excludedTags, customPricesBrl, null);
+        this(weeklyBudgetBrl, goal, dailyProteinTargetGrams, excludedTags, customPricesBrl, null, null, null, null);
+    }
+
+    public PlanSimulationRequest(
+            BigDecimal weeklyBudgetBrl,
+            GoalType goal,
+            Integer dailyProteinTargetGrams,
+            List<String> excludedTags,
+            Map<Long, BigDecimal> customPricesBrl,
+            List<PantryItemRequest> pantryItems
+    ) {
+        this(weeklyBudgetBrl, goal, dailyProteinTargetGrams, excludedTags, customPricesBrl, pantryItems, null, null, null);
+    }
+
+    public PlanSimulationRequest(
+            BigDecimal weeklyBudgetBrl,
+            GoalType goal,
+            Integer dailyProteinTargetGrams,
+            List<String> excludedTags,
+            Map<Long, BigDecimal> customPricesBrl,
+            List<PantryItemRequest> pantryItems,
+            List<Long> promotionalFoodIds
+    ) {
+        this(weeklyBudgetBrl, goal, dailyProteinTargetGrams, excludedTags, customPricesBrl, pantryItems, promotionalFoodIds, null, null);
     }
 }

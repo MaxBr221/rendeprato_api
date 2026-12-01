@@ -6,4 +6,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface WeeklyPlanRecipeRepository extends JpaRepository<WeeklyPlanRecipe, Long> {
 
     Optional<WeeklyPlanRecipe> findByPlanIdAndMode(Long planId, RecipeMode mode);
+
+    Optional<WeeklyPlanRecipe> findFirstByPlanIdOrderByUpdatedAtDesc(Long planId);
 }

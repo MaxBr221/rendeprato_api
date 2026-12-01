@@ -1,5 +1,6 @@
 package br.com.rendeprato.api.config;
 
+import br.com.rendeprato.api.common.RateLimitService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import jakarta.servlet.DispatcherType;
@@ -30,6 +31,7 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
@@ -42,7 +44,12 @@ public class SecurityConfig {
             HttpSecurity http,
             JwtAuthenticationConverter jwtAuthenticationConverter,
             AuthenticationEntryPoint problemAuthenticationEntryPoint,
-            AccessDeniedHandler problemAccessDeniedHandler) throws Exception {
+            AccessDeniedHandler problemAccessDeniedHandler,
+            RateLimitService rateLimitService,
+            RateLimitProperties rateLimitProperties,
+            ObjectMapper objectMapper) throws Exception {
+        RateLimitingFilter rateLimitingFilter = new RateLimitingFilter(
+                rateLimitService, rateLimitProperties, objectMapper);
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
@@ -54,6 +61,7 @@ public class SecurityConfig {
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
                         .authenticationEntryPoint(problemAuthenticationEntryPoint)
                         .accessDeniedHandler(problemAccessDeniedHandler))
+                .addFilterAfter(rateLimitingFilter, BearerTokenAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
@@ -63,7 +71,7 @@ public class SecurityConfig {
                                 "/api/v1/planner/simulate",
                                 "/api/v1/planner/substitutions",
                                 "/api/v1/planner/swap").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/foods/**", "/api/v1/taco/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/foods/**", "/api/v1/taco/**", "/api/v1/shared/**").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/actuator/health").permitAll()
                         .anyRequest().authenticated())
                 .build();

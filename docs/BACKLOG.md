@@ -30,10 +30,10 @@
 | `BACK-006` | Troca Econômica em 1 Clique | Fase 1 (MVP V1) | `planner` | `BACK-001` | `CONCLUIDO` |
 | `BACK-007` | Persistência de Cestas, Histórico e Modo Mercado | Fase 1 (MVP V1) | `plan` | `BACK-003`, `BACK-004` | `CONCLUIDO` |
 | `BACK-008` | Cardápio & Roteiro de Marmitas com Gemini | Fase 1 (MVP V1) | `recipe` | `BACK-007` | `CONCLUIDO` |
-| `BACK-009` | Leitor de Encarte de Supermercado com Gemini | Fase 2 (V1.1) | `flyer` | `BACK-001`, `BACK-003` | `PENDENTE` |
-| `BACK-010` | Suporte a múltiplas pessoas na casa (Família) | Fase 2 (V1.1) | `planner` | `BACK-006` | `PENDENTE` |
-| `BACK-011` | Compartilhamento & Exportação (Resumo / WhatsApp / PDF) | Fase 2 (V1.1) | `plan` | `BACK-007`, `BACK-008` | `PENDENTE` |
-| `BACK-012` | Rate Limiting e Proteção de Endpoints Públicos/IA | Fase 2 (V1.1) | `common` / `config` | `BACK-003`, `BACK-008` | `PENDENTE` |
+| `BACK-009` | Leitor de Encarte de Supermercado com Gemini | Fase 2 (V1.1) | `flyer` | `BACK-001`, `BACK-003` | `CONCLUIDO` |
+| `BACK-010` | Suporte a múltiplas pessoas na casa (Família) | Fase 2 (V1.1) | `planner` | `BACK-006` | `CONCLUIDO` |
+| `BACK-011` | Compartilhamento & Exportação (Resumo / WhatsApp / PDF) | Fase 2 (V1.1) | `plan` | `BACK-007`, `BACK-008` | `CONCLUIDO` |
+| `BACK-012` | Rate Limiting e Proteção de Endpoints Públicos/IA | Fase 2 (V1.1) | `common` / `config` | `BACK-003`, `BACK-008` | `CONCLUIDO` |
 | `BACK-013` | Testes de Integração com PostgreSQL Real (Testcontainers) | Fase 2 (V1.1) | `test` | `BACK-007` | `PENDENTE` |
 | `BACK-014` | Gestão de Planos e Cota Gratuita vs. Pro | Fase 3 (V2) | `billing` | `BACK-003`, `BACK-009` | `PENDENTE` |
 | `BACK-015` | Gateway de Pagamento PIX + Cartão (Asaas / Mercado Pago) | Fase 3 (V2) | `billing` | `BACK-014` | `PENDENTE` |
@@ -168,56 +168,60 @@
 ## Fase 2 — Diferencial Viral, Escala e Robustez (V1.1)
 
 ### `BACK-009` — Leitor de Encarte de Supermercado com Gemini (`flyer`)
-- **Status:** `PENDENTE`
+- **Status:** `CONCLUIDO`
 - **Prioridade:** Alta (diferencial competitivo)
 - **Módulo:** `flyer`
 - **Depende de:** `BACK-001`, `BACK-003`
 - **Refinamento recomendado:** Alto (`grill-with-docs` + `to-spec` para limite de tamanho/tipo de imagem, schema `{ produto, preco, unidade }` e matching com TACO)
 - **Descrição:** Endpoint para upload de foto de encarte/panfleto de supermercado; Gemini multimodal extrai `{ produto, preco, unidade }` em JSON estruturado, cruza com os alimentos do catálogo e gera preços promocionais aplicáveis na simulação da semana.
 - **Critérios de aceite:**
-  - [ ] Upload multipart validado (tipo de imagem e tamanho máximo) + extração multimodal via `google-genai`.
-  - [ ] Retorno estruturado com itens extraídos, sugestão de vínculo (`foodId`) e nível de confiança para revisão do usuário antes de simular.
-  - [ ] Integração com `customPricesBrl` / prioridade de promoção no motor de otimização.
+  - [x] Upload multipart validado (tipo de imagem e tamanho máximo) + extração multimodal via `google-genai`.
+  - [x] Retorno estruturado com itens extraídos, sugestão de vínculo (`foodId`) e nível de confiança para revisão do usuário antes de simular.
+  - [x] Integração com `customPricesBrl` / prioridade de promoção no motor de otimização.
+- **Concluído em:** Endpoint autenticado `POST /api/v1/flyer/extract` (`multipart/form-data`, JPEG/PNG/WebP até 5 MB com validação de MIME e magic bytes em `FlyerImageValidator` + handlers `413`/`400`/`422` `ProblemDetail` em `GlobalExceptionHandler`), cliente multimodal `GoogleGenAiFlyerClient` com `com.google.genai:google-genai` Structured Output JSON (`Schema`), matching determinístico `FlyerCatalogMatcher` (`HIGH`/`MEDIUM`/`LOW`/`NONE`), prioridade promocional via `promotionalFoodIds` em `PlanSimulationRequest` e `ShoppingBasketOptimizerService`, glossário (`Encarte Promocional`), spec em `.scratch/back-009-leitor-encarte/spec.md` e suíte completa verde (`mvn test`: 67/67).
 
 ---
 
 ### `BACK-010` — Suporte a múltiplas pessoas na casa (Família)
-- **Status:** `PENDENTE`
+- **Status:** `CONCLUIDO`
 - **Prioridade:** Média
 - **Módulo:** `planner`
 - **Depende de:** `BACK-006`
 - **Refinamento recomendado:** Alto (`grill-with-docs` para decidir como somar metas, perfis e consolidação de embalagens)
 - **Descrição:** Permitir simular uma cesta ajustada para N pessoas/perfis na mesma casa e lista de compras unificada, consolidando embalagens inteiras para reduzir sobras e desperdício.
 - **Critérios de aceite:**
-  - [ ] Request aceita quantidade de pessoas / perfis com metas e restrições combinadas.
-  - [ ] Cálculo consolidado em `BigDecimal` mantendo custo dentro do orçamento familiar total.
-  - [ ] Testes validam cenários de 1 pessoa, casal e família.
+  - [x] Request aceita quantidade de pessoas / perfis com metas e restrições combinadas.
+  - [x] Cálculo consolidado em `BigDecimal` mantendo custo dentro do orçamento familiar total.
+  - [x] Testes validam cenários de 1 pessoa, casal e família.
+- **Concluído em:** Suporte opcional a `householdSize` (1..10) e `householdProfiles` (`HouseholdMemberProfileRequest`) em `PlanSimulationRequest`, soma de metas diárias de proteína, união de `excludedTags` entre os moradores, consolidação escalada de embalagens inteiras e métricas por pessoa (`householdSize`, `perPersonDailyProteinGrams`, `perPersonWeeklyCostBrl`) em `PlanSimulationResponse`, glossário (`Perfil Familiar`), spec em `.scratch/back-010-familia/spec.md` e suíte completa verde (`mvn test`: 72/72).
 
 ---
 
 ### `BACK-011` — Compartilhamento & Exportação (Resumo / WhatsApp / PDF)
-- **Status:** `PENDENTE`
+- **Status:** `CONCLUIDO`
 - **Prioridade:** Média
 - **Módulo:** `plan`
 - **Depende de:** `BACK-007`, `BACK-008`
 - **Refinamento recomendado:** Baixo
 - **Descrição:** Gerar snapshot/link público resumido da cesta (*"Minha semana com Xg proteína/dia gastando R$ Y"*) e exportação formatada para WhatsApp/PDF, sempre incluindo o aviso educativo CFN.
 - **Critérios de aceite:**
-  - [ ] Endpoint para gerar/consultar resumo compartilhável por token público (sem expor dados pessoais sensíveis do usuário).
-  - [ ] Endpoint/helper gerando resumo pronto para WhatsApp e/ou PDF da lista por setor + cardápio.
+  - [x] Endpoint para gerar/consultar resumo compartilhável por token público (sem expor dados pessoais sensíveis do usuário).
+  - [x] Endpoint/helper gerando resumo pronto para WhatsApp e/ou PDF da lista por setor + cardápio.
+- **Concluído em:** Migration `V11__create_weekly_plan_shares.sql` (`weekly_plan_shares`), endpoints privados `POST/DELETE /api/v1/plans/{planId}/share`, `GET /api/v1/plans/{planId}/export/whatsapp` e `GET /api/v1/plans/{planId}/export/pdf` (`WeeklyPlanPdfGenerator` em Java puro), endpoint público `GET /api/v1/shared/{shareToken}` sem PII (`SharedPlanController` + `SecurityConfig`), glossário (`Resumo Compartilhável`), spec em `.scratch/back-011-compartilhamento/spec.md` e suíte completa verde (`mvn test`: 75/75).
 
 ---
 
 ### `BACK-012` — Rate Limiting e Proteção de Endpoints Públicos/IA
-- **Status:** `PENDENTE`
+- **Status:** `CONCLUIDO`
 - **Prioridade:** Alta antes de abrir tráfego público
 - **Módulo:** `common` / `config`
 - **Depende de:** `BACK-003`, `BACK-008`
 - **Refinamento recomendado:** Médio
 - **Descrição:** Proteger simulação anônima e endpoints que consomem Gemini API contra abuso e estouro de custo (limites por IP e por usuário autenticado).
 - **Critérios de aceite:**
-  - [ ] Limite configurável por rota pública e rota de IA retornando HTTP `429` em formato `ProblemDetail`.
-  - [ ] Testes automatizados validam bloqueio após exceder cota e liberação normal dentro do limite.
+  - [x] Limite configurável por rota pública e rota de IA retornando HTTP `429` em formato `ProblemDetail`.
+  - [x] Testes automatizados validam bloqueio após exceder cota e liberação normal dentro do limite.
+- **Concluído em:** Propriedades `RateLimitProperties` (`rendeprato.rate-limit.*` em `application.yml`), motor thread-safe `RateLimitService` com `Clock` injetável e limite rígido `maxBuckets`, filtro `RateLimitingFilter` na `SecurityFilterChain` após `BearerTokenAuthenticationFilter` (rotas públicas por `remoteAddr` e rotas Gemini por `Jwt` subject) retornando HTTP `429 ProblemDetail` + `Retry-After` + `X-RateLimit-*`, spec em `.scratch/back-012-rate-limiting/spec.md` e suíte completa verde (`mvn test`: 78/78).
 
 ---
 
