@@ -75,3 +75,5 @@ Exemplo de payload para `POST /api/v1/planner/simulate`:
 ```bash
 mvn test
 ```
+
+A suíte inclui testes unitários, integração em H2 e testes contra **PostgreSQL 16 real** via Testcontainers (`PostgresCriticalFlowsIntegrationTest`, perfil `postgres-test`, executados automaticamente quando o Docker estiver disponível).

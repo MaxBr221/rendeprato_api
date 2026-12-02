@@ -34,7 +34,7 @@
 | `BACK-010` | Suporte a múltiplas pessoas na casa (Família) | Fase 2 (V1.1) | `planner` | `BACK-006` | `CONCLUIDO` |
 | `BACK-011` | Compartilhamento & Exportação (Resumo / WhatsApp / PDF) | Fase 2 (V1.1) | `plan` | `BACK-007`, `BACK-008` | `CONCLUIDO` |
 | `BACK-012` | Rate Limiting e Proteção de Endpoints Públicos/IA | Fase 2 (V1.1) | `common` / `config` | `BACK-003`, `BACK-008` | `CONCLUIDO` |
-| `BACK-013` | Testes de Integração com PostgreSQL Real (Testcontainers) | Fase 2 (V1.1) | `test` | `BACK-007` | `PENDENTE` |
+| `BACK-013` | Testes de Integração com PostgreSQL Real (Testcontainers) | Fase 2 (V1.1) | `test` | `BACK-007` | `CONCLUIDO` |
 | `BACK-014` | Gestão de Planos e Cota Gratuita vs. Pro | Fase 3 (V2) | `billing` | `BACK-003`, `BACK-009` | `PENDENTE` |
 | `BACK-015` | Gateway de Pagamento PIX + Cartão (Asaas / Mercado Pago) | Fase 3 (V2) | `billing` | `BACK-014` | `PENDENTE` |
 | `BACK-016` | Módulo Profissional B2B (Nutricionistas / Personais) | Fase 3 (V2) | `b2b` | `BACK-003`, `BACK-011`, `BACK-015` | `PENDENTE` |
@@ -226,15 +226,16 @@
 ---
 
 ### `BACK-013` — Testes de Integração com PostgreSQL Real (Testcontainers)
-- **Status:** `PENDENTE`
+- **Status:** `CONCLUIDO`
 - **Prioridade:** Média
 - **Módulo:** `test`
 - **Depende de:** `BACK-007`
 - **Refinamento recomendado:** Baixo
 - **Descrição:** Complementar testes em H2 com suíte usando Testcontainers PostgreSQL garantindo fidelidade total das migrations Flyway, constraints e queries nativas.
 - **Critérios de aceite:**
-  - [ ] Perfil/base de teste com Testcontainers rodando PostgreSQL 16 (mesma versão do `docker-compose.yml`).
-  - [ ] Fluxos críticos de migration + repositório + controller validados contra Postgres real.
+  - [x] Perfil/base de teste com Testcontainers rodando PostgreSQL 16 (mesma versão do `docker-compose.yml`).
+  - [x] Fluxos críticos de migration + repositório + controller validados contra Postgres real.
+- **Concluído em:** Dependências Testcontainers (`spring-boot-testcontainers`, `junit-jupiter`, `postgresql`) em `pom.xml`, perfil `postgres-test` (`application-postgres-test.yml` + `docker-java.properties`), base singleton `AbstractPostgresIntegrationTest` (`postgres:16-alpine`, `@ServiceConnection`, `@EnabledIf("isDockerAvailable")`), suíte `PostgresCriticalFlowsIntegrationTest` validando migrations `V1`–`V11`, cadastro/login/`409`, TACO/catálogo (`ESCAPE '\\'`), preço personalizado + despensa + simulação, plano semanal + Modo Mercado, cache `V10`, compartilhamento `V11` e anti-IDOR contra PostgreSQL 16.15 real, spec em `.scratch/back-013-testcontainers-postgres/spec.md` e suíte completa verde (`mvn test`: 79/79).
 
 ---
 
