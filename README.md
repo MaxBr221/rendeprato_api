@@ -20,6 +20,7 @@ Backend oficial do **RendePrato** — otimizador de compras saudáveis e cardáp
 - `plan/`: persistência de planos semanais (`/api/v1/plans`), histórico, duplicação/conclusão e Modo Mercado (checklist de carrinho e edição de preço/quantidade na gôndola).
 - `recipe/`: geração e cache persistido de Roteiro Culinário (`MARMITAS_LOTE` / `CARDAPIO_7_DIAS`) via Gemini Structured Output JSON (`/api/v1/plans/{planId}/recipe`).
 - `flyer/`: leitor multimodal de encartes de supermercado via Gemini (`/api/v1/flyer/extract`) com validação de imagem (JPEG/PNG/WebP até 5 MB) e matching determinístico ao catálogo.
+- `billing/`: gestão de Assinatura (`FREE` vs. `PRO`, período de carência `PAST_DUE`) e controle de Cota Mensal por usuário (`/api/v1/billing/subscription`, bloqueio `402 ProblemDetail`).
 - `common/`: tratamento padronizado de erros HTTP com `ProblemDetail` (RFC 7807).
 
 ## Como Rodar Localmente
@@ -52,6 +53,8 @@ mvn spring-boot:run -Dspring-boot.run.profiles=dev
 - **Planos Semanais e Modo Mercado (JWT Bearer):** `POST /api/v1/plans`, `GET /api/v1/plans`, `GET /api/v1/plans/{planId}`, `PATCH /api/v1/plans/{planId}/items/{itemId}`, `PATCH /api/v1/plans/{planId}/status`, `POST /api/v1/plans/{planId}/duplicate`, `DELETE /api/v1/plans/{planId}`
 - **Planos semanais e Modo Mercado (JWT Bearer):** `POST /api/v1/plans`, `GET /api/v1/plans`, `GET /api/v1/plans/{planId}`, `PATCH /api/v1/plans/{planId}/items/{itemId}`, `PATCH /api/v1/plans/{planId}/status`, `POST /api/v1/plans/{planId}/duplicate`, `DELETE /api/v1/plans/{planId}`
 - **Compartilhamento e Exportação:** `POST /api/v1/plans/{planId}/share`, `DELETE /api/v1/plans/{planId}/share`, `GET /api/v1/plans/{planId}/export/whatsapp`, `GET /api/v1/plans/{planId}/export/pdf` e consulta pública `GET /api/v1/shared/{shareToken}`
+- **Assinatura e Cotas (JWT Bearer):** `GET /api/v1/billing/subscription`, `POST /api/v1/billing/subscription/activate-pro`, `POST /api/v1/billing/subscription/cancel`
+- **Checkout e Webhooks de Pagamento (Asaas PIX/Cartão):** `POST /api/v1/billing/checkout` (JWT Bearer) e `POST /api/v1/billing/webhooks/asaas` (header `asaas-access-token`, idempotente)
 - **Roteiro Culinário com Gemini (JWT Bearer):** `POST /api/v1/plans/{planId}/recipe`, `GET /api/v1/plans/{planId}/recipe`
 - **Leitor de Encarte com Gemini (JWT Bearer):** `POST /api/v1/flyer/extract` (`multipart/form-data`, campo `file`)
 - **Catálogo de alimentos compráveis:** `GET /api/v1/foods` (filtros opcionais `?category=`, `?q=` e `?excludedTags=`)

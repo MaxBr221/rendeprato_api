@@ -84,6 +84,7 @@ class WeeklyRecipeServiceTest {
         beans = food(2L, "Feijao carioca", FoodCategory.LEGUMINOSA, "1 kg", 1000, "7.90");
 
         when(userProfileService.requireActiveUser(jwtUserA)).thenReturn(userA);
+        when(userProfileService.requireActiveUserForUpdate(jwtUserA)).thenReturn(userA);
     }
 
     @Test

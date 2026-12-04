@@ -53,14 +53,14 @@ class PostgresCriticalFlowsIntegrationTest extends AbstractPostgresIntegrationTe
 
     @Test
     void shouldApplyAllFlywayMigrationsAndExecuteCriticalFlowsOnRealPostgres16() throws Exception {
-        // 1. Confirma PostgreSQL 16 real e todas as migrations V1..V11 aplicadas
+        // 1. Confirma PostgreSQL 16 real e todas as migrations V1..V13 aplicadas
         String pgVersion = jdbcTemplate.queryForObject("SELECT version()", String.class);
         assertThat(pgVersion).contains("PostgreSQL 16");
 
         Integer appliedMigrations = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM flyway_schema_history WHERE success = true",
                 Integer.class);
-        assertThat(appliedMigrations).isGreaterThanOrEqualTo(11);
+        assertThat(appliedMigrations).isGreaterThanOrEqualTo(13);
 
         // 2. Cadastro, login e constraint unica de e-mail (409 Conflict)
         String registerPayload = """
@@ -229,5 +229,39 @@ class PostgresCriticalFlowsIntegrationTest extends AbstractPostgresIntegrationTe
 
         mockMvc.perform(get("/api/v1/shared/{shareToken}", shareToken))
                 .andExpect(status().isNotFound());
+
+        // 5. Billing V12: consulta assinatura FREE e garante bloqueio 403 em self-service activate-pro com default=false
+        mockMvc.perform(get("/api/v1/billing/subscription")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tier").value("FREE"))
+                .andExpect(jsonPath("$.usage.recipesUsed").value(1))
+                .andExpect(jsonPath("$.usage.savedPlansUsed").value(1));
+
+        mockMvc.perform(post("/api/v1/billing/subscription/activate-pro")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.title").value("Acesso negado"));
+
+        // 6. Gateway V13: schema criado e endpoints retornam 503 fail-closed sem ASAAS_API_KEY / ASAAS_WEBHOOK_TOKEN
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM payment_checkouts", Integer.class))
+                .isZero();
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM payment_webhook_events", Integer.class))
+                .isZero();
+
+        mockMvc.perform(post("/api/v1/billing/checkout")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "billingCycle": "MONTHLY", "paymentMethod": "PIX" }
+                                """))
+                .andExpect(status().isServiceUnavailable());
+
+        mockMvc.perform(post("/api/v1/billing/webhooks/asaas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isServiceUnavailable());
     }
 }

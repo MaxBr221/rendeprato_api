@@ -72,6 +72,22 @@ _Avoid_: Carrinhos separados por pessoa, divisão clínica individualizada de pr
 Snapshot público somente leitura de um **Plano Semanal** acessado por token aleatório sem expor dados pessoais do **Usuário**, acompanhado de exportação formatada para WhatsApp e PDF com lista por **Setor de Mercado**, eventual **Roteiro Culinário** e aviso educativo CFN.
 _Avoid_: Perfil público do usuário, exposição de e-mail ou credenciais
 
+**Assinatura**:
+Vínculo comercial de um **Usuário** ao nível `FREE` (sujeito a **Cota Mensal**) ou `PRO` (acesso ilimitado, incluindo período de carência em caso de inadimplência `PAST_DUE` antes do rebaixamento automático).
+_Avoid_: Sessão autenticada, perfil de restrições
+
+**Cota Mensal**:
+Limite mensal por competência UTC de gerações de **Roteiro Culinário**, leituras de **Encarte Promocional** e gravações de **Plano Semanal** aplicável ao **Usuário** em nível efetivo `FREE`, bloqueando excedentes com HTTP `402` sem contabilizar acertos de cache ou falhas técnicas.
+_Avoid_: Rate limiting por segundo/minuto, bloqueio de simulação anônima
+
+**Checkout de Assinatura**:
+Sessão de cobrança recorrente B2C iniciada pelo **Usuário** (`MONTHLY` R$ 19,90 ou `ANNUAL` R$ 149,00) via `PIX` ou `CREDIT_CARD` em um gateway externo desacoplado, gerando dados de pagamento enquanto aguarda confirmação assíncrona por **Evento de Webhook**.
+_Avoid_: Ativação gratuita direta de PRO, armazenamento de número bruto de cartão
+
+**Evento de Webhook**:
+Notificação assinada enviada pelo gateway de pagamento e processada de forma idempotente pelo servidor para confirmar pagamentos, iniciar carência por inadimplência (`PAST_DUE`) ou cancelar a **Assinatura** do **Usuário**.
+_Avoid_: Reprocessamento duplicado em retentativas, confiança sem validação de segredo
+
 **Usuário**:
 Pessoa cadastrada na plataforma que possui credenciais próprias, papel de acesso e **Preferências Nutricionais** salvas, mantendo acesso anônimo preservado para a primeira simulação.
 _Avoid_: Cliente, aluno, paciente

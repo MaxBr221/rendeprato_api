@@ -2,6 +2,8 @@ package br.com.rendeprato.api.plan;
 
 import br.com.rendeprato.api.auth.UserAccount;
 import br.com.rendeprato.api.auth.UserProfileService;
+import br.com.rendeprato.api.billing.BillingResource;
+import br.com.rendeprato.api.billing.BillingService;
 import br.com.rendeprato.api.common.BusinessRuleException;
 import br.com.rendeprato.api.common.ResourceNotFoundException;
 import br.com.rendeprato.api.food.FoodItem;
@@ -18,6 +20,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +39,7 @@ public class WeeklyPlanService {
     private final FoodRepository foodRepository;
     private final UserProfileService userProfileService;
     private final UserFoodPriceService userFoodPriceService;
+    private final BillingService billingService;
 
     public WeeklyPlanService(
             WeeklyPlanRepository weeklyPlanRepository,
@@ -45,12 +49,33 @@ public class WeeklyPlanService {
             UserProfileService userProfileService,
             UserFoodPriceService userFoodPriceService
     ) {
+        this(
+                weeklyPlanRepository,
+                weeklyPlanItemRepository,
+                weeklyPlanPantryItemRepository,
+                foodRepository,
+                userProfileService,
+                userFoodPriceService,
+                null);
+    }
+
+    @Autowired
+    public WeeklyPlanService(
+            WeeklyPlanRepository weeklyPlanRepository,
+            WeeklyPlanItemRepository weeklyPlanItemRepository,
+            WeeklyPlanPantryItemRepository weeklyPlanPantryItemRepository,
+            FoodRepository foodRepository,
+            UserProfileService userProfileService,
+            UserFoodPriceService userFoodPriceService,
+            BillingService billingService
+    ) {
         this.weeklyPlanRepository = weeklyPlanRepository;
         this.weeklyPlanItemRepository = weeklyPlanItemRepository;
         this.weeklyPlanPantryItemRepository = weeklyPlanPantryItemRepository;
         this.foodRepository = foodRepository;
         this.userProfileService = userProfileService;
         this.userFoodPriceService = userFoodPriceService;
+        this.billingService = billingService;
     }
 
     @Transactional
@@ -78,6 +103,10 @@ public class WeeklyPlanService {
         Map<Long, BigDecimal> savedPrices = needsSavedPrices
                 ? userFoodPriceService.loadSavedPriceMap(jwt)
                 : Map.of();
+
+        if (billingService != null) {
+            billingService.consumeQuota(user.getId(), BillingResource.SAVED_PLAN);
+        }
 
         WeeklyPlan plan = new WeeklyPlan(
                 user,
@@ -217,6 +246,10 @@ public class WeeklyPlanService {
 
         List<WeeklyPlanItem> sourceItems = weeklyPlanItemRepository.findAllWithFoodByPlanId(source.getId());
         List<WeeklyPlanPantryItem> sourcePantry = weeklyPlanPantryItemRepository.findAllWithFoodByPlanId(source.getId());
+
+        if (billingService != null) {
+            billingService.consumeQuota(user.getId(), BillingResource.SAVED_PLAN);
+        }
 
         String copyTitle = (request != null && request.title() != null && !request.title().isBlank())
                 ? request.title()

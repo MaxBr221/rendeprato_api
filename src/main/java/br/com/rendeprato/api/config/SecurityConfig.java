@@ -66,6 +66,7 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/billing/webhooks/**").permitAll()
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/v1/planner/simulate",

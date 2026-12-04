@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -42,6 +43,25 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(UnauthorizedException.class)
     public ProblemDetail handleUnauthorized(UnauthorizedException ex) {
         return buildProblemDetail(HttpStatus.UNAUTHORIZED, "Nao autenticado", ex.getMessage());
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ProblemDetail handleAccessDenied(AccessDeniedException ex) {
+        return buildProblemDetail(HttpStatus.FORBIDDEN, "Acesso negado", ex.getMessage());
+    }
+
+    @ExceptionHandler(QuotaExceededException.class)
+    public ProblemDetail handleQuotaExceeded(QuotaExceededException ex) {
+        ProblemDetail detail = buildProblemDetail(
+                HttpStatus.PAYMENT_REQUIRED,
+                "Cota do plano gratuito excedida",
+                ex.getMessage());
+        detail.setProperty("code", ex.getCode());
+        detail.setProperty("resource", ex.getResource());
+        detail.setProperty("used", ex.getUsed());
+        detail.setProperty("limit", ex.getLimit());
+        detail.setProperty("effectiveTier", ex.getEffectiveTier());
+        return detail;
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

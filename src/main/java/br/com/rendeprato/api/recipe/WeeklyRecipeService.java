@@ -2,6 +2,8 @@ package br.com.rendeprato.api.recipe;
 
 import br.com.rendeprato.api.auth.UserAccount;
 import br.com.rendeprato.api.auth.UserProfileService;
+import br.com.rendeprato.api.billing.BillingResource;
+import br.com.rendeprato.api.billing.BillingService;
 import br.com.rendeprato.api.common.BusinessRuleException;
 import br.com.rendeprato.api.common.ResourceNotFoundException;
 import br.com.rendeprato.api.common.ServiceUnavailableException;
@@ -22,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -46,6 +49,7 @@ public class WeeklyRecipeService {
     private final ObjectMapper objectMapper;
     private final TransactionTemplate readTransaction;
     private final TransactionTemplate writeTransaction;
+    private final BillingService billingService;
 
     public WeeklyRecipeService(
             WeeklyPlanRepository weeklyPlanRepository,
@@ -57,6 +61,30 @@ public class WeeklyRecipeService {
             ObjectMapper objectMapper,
             PlatformTransactionManager transactionManager
     ) {
+        this(
+                weeklyPlanRepository,
+                weeklyPlanItemRepository,
+                weeklyPlanPantryItemRepository,
+                weeklyPlanRecipeRepository,
+                userProfileService,
+                recipeGeneratorClient,
+                objectMapper,
+                transactionManager,
+                null);
+    }
+
+    @Autowired
+    public WeeklyRecipeService(
+            WeeklyPlanRepository weeklyPlanRepository,
+            WeeklyPlanItemRepository weeklyPlanItemRepository,
+            WeeklyPlanPantryItemRepository weeklyPlanPantryItemRepository,
+            WeeklyPlanRecipeRepository weeklyPlanRecipeRepository,
+            UserProfileService userProfileService,
+            RecipeGeneratorClient recipeGeneratorClient,
+            ObjectMapper objectMapper,
+            PlatformTransactionManager transactionManager,
+            BillingService billingService
+    ) {
         this.weeklyPlanRepository = weeklyPlanRepository;
         this.weeklyPlanItemRepository = weeklyPlanItemRepository;
         this.weeklyPlanPantryItemRepository = weeklyPlanPantryItemRepository;
@@ -67,6 +95,7 @@ public class WeeklyRecipeService {
         this.readTransaction = new TransactionTemplate(transactionManager);
         this.readTransaction.setReadOnly(true);
         this.writeTransaction = new TransactionTemplate(transactionManager);
+        this.billingService = billingService;
     }
 
     public WeeklyRecipeResponse generateOrGetCached(Jwt jwt, Long planId, GenerateRecipeRequest request) {
@@ -101,6 +130,10 @@ public class WeeklyRecipeService {
             return preparation.cachedResponse();
         }
 
+        if (billingService != null) {
+            billingService.assertQuotaAvailable(preparation.userId(), BillingResource.RECIPE_GENERATION);
+        }
+
         // Chamada externa ao Gemini e validacao ocorrem fora de transacao de banco para nao reter conexoes.
         GeneratedRecipeDraft draft = recipeGeneratorClient.generate(preparation.command());
         CachedRecipePayload validatedPayload = validateAndEnrichDraft(draft, preparation.allowedFoodsById());
@@ -110,10 +143,11 @@ public class WeeklyRecipeService {
                 : draft.modelName().trim();
 
         return writeTransaction.execute(status -> persistGeneratedRecipe(
-                planId, preparation.userId(), mode, forceRegenerate, modelName, serializedJson));
+                jwt, planId, preparation.userId(), mode, forceRegenerate, modelName, serializedJson));
     }
 
     private WeeklyRecipeResponse persistGeneratedRecipe(
+            Jwt jwt,
             Long planId,
             Long userId,
             RecipeMode mode,
@@ -121,14 +155,21 @@ public class WeeklyRecipeService {
             String modelName,
             String serializedJson
     ) {
+        // Mantem estritamente a ordem de lock users -> weekly_plans -> weekly_plan_recipes para evitar deadlocks.
+        userProfileService.requireActiveUserForUpdate(jwt);
         WeeklyPlan lockedPlan = weeklyPlanRepository.findByIdAndUserIdForUpdate(planId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Plano semanal nao encontrado: " + planId));
 
         Optional<WeeklyPlanRecipe> existingRecipe = weeklyPlanRecipeRepository.findByPlanIdAndMode(lockedPlan.getId(), mode);
+        if (existingRecipe.isPresent() && !forceRegenerate) {
+            return toResponse(lockedPlan.getId(), existingRecipe.get(), true);
+        }
+
+        if (billingService != null) {
+            billingService.consumeQuota(userId, BillingResource.RECIPE_GENERATION);
+        }
+
         if (existingRecipe.isPresent()) {
-            if (!forceRegenerate) {
-                return toResponse(lockedPlan.getId(), existingRecipe.get(), true);
-            }
             WeeklyPlanRecipe entity = existingRecipe.get();
             entity.updateRecipe(modelName, serializedJson);
             WeeklyPlanRecipe savedEntity = weeklyPlanRecipeRepository.saveAndFlush(entity);

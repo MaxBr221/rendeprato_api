@@ -48,6 +48,18 @@ rendeprato:
     public-max-requests: ${RATE_LIMIT_PUBLIC_MAX:30}
     ai-max-requests: ${RATE_LIMIT_AI_MAX:10}
     max-buckets: ${RATE_LIMIT_MAX_BUCKETS:10000}
+  billing:
+    free-recipes-per-month: ${BILLING_FREE_RECIPES_PER_MONTH:2}
+    free-flyer-extractions-per-month: ${BILLING_FREE_FLYER_EXTRACTIONS_PER_MONTH:2}
+    free-saved-plans-per-month: ${BILLING_FREE_SAVED_PLANS_PER_MONTH:5}
+    pro-grace-period-days: ${BILLING_PRO_GRACE_DAYS:3}
+    allow-self-service-pro-activation: ${BILLING_ALLOW_SELF_SERVICE_PRO:false}
+    gateway:
+      provider: ${PAYMENT_GATEWAY_PROVIDER:ASAAS}
+      base-url: ${ASAAS_BASE_URL:https://api-sandbox.asaas.com/v3}
+      api-key: ${ASAAS_API_KEY:}
+      webhook-token: ${ASAAS_WEBHOOK_TOKEN:}
+      timeout-seconds: ${PAYMENT_GATEWAY_TIMEOUT_SECONDS:10}
   security:
     jwt:
       secret: ${JWT_SECRET:}

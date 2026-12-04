@@ -1,6 +1,9 @@
 package br.com.rendeprato.api.flyer;
 
+import br.com.rendeprato.api.auth.UserAccount;
 import br.com.rendeprato.api.auth.UserProfileService;
+import br.com.rendeprato.api.billing.BillingResource;
+import br.com.rendeprato.api.billing.BillingService;
 import br.com.rendeprato.api.common.ServiceUnavailableException;
 import br.com.rendeprato.api.flyer.ExtractedFlyerDraft.ExtractedFlyerLine;
 import br.com.rendeprato.api.flyer.FlyerCatalogMatcher.MatchResult;
@@ -18,6 +21,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -36,6 +40,7 @@ public class FlyerService {
     private final FlyerExtractorClient flyerExtractorClient;
     private final FoodRepository foodRepository;
     private final UserProfileService userProfileService;
+    private final BillingService billingService;
 
     public FlyerService(
             FlyerImageValidator imageValidator,
@@ -44,16 +49,33 @@ public class FlyerService {
             FoodRepository foodRepository,
             UserProfileService userProfileService
     ) {
+        this(imageValidator, catalogMatcher, flyerExtractorClient, foodRepository, userProfileService, null);
+    }
+
+    @Autowired
+    public FlyerService(
+            FlyerImageValidator imageValidator,
+            FlyerCatalogMatcher catalogMatcher,
+            FlyerExtractorClient flyerExtractorClient,
+            FoodRepository foodRepository,
+            UserProfileService userProfileService,
+            BillingService billingService
+    ) {
         this.imageValidator = imageValidator;
         this.catalogMatcher = catalogMatcher;
         this.flyerExtractorClient = flyerExtractorClient;
         this.foodRepository = foodRepository;
         this.userProfileService = userProfileService;
+        this.billingService = billingService;
     }
 
     public FlyerExtractionResponse extractOffers(Jwt jwt, MultipartFile file) {
-        userProfileService.requireActiveUser(jwt);
+        UserAccount user = userProfileService.requireActiveUser(jwt);
         ValidatedFlyerImage validatedImage = imageValidator.validate(file);
+
+        if (billingService != null) {
+            billingService.assertQuotaAvailable(user.getId(), BillingResource.FLYER_EXTRACTION);
+        }
 
         List<FoodItem> activeFoods = foodRepository.findByActiveTrueOrderByNameAsc();
         List<CatalogHint> hints = activeFoods.stream()
@@ -71,7 +93,13 @@ public class FlyerService {
             throw new ServiceUnavailableException("Resposta do provedor de IA invalida para o encarte.");
         }
 
-        return buildExtractionResponse(draft, activeFoods);
+        FlyerExtractionResponse response = buildExtractionResponse(draft, activeFoods);
+
+        if (billingService != null) {
+            billingService.consumeQuota(user.getId(), BillingResource.FLYER_EXTRACTION);
+        }
+
+        return response;
     }
 
     private FlyerExtractionResponse buildExtractionResponse(

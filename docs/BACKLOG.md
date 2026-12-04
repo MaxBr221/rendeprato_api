@@ -35,8 +35,8 @@
 | `BACK-011` | Compartilhamento & Exportação (Resumo / WhatsApp / PDF) | Fase 2 (V1.1) | `plan` | `BACK-007`, `BACK-008` | `CONCLUIDO` |
 | `BACK-012` | Rate Limiting e Proteção de Endpoints Públicos/IA | Fase 2 (V1.1) | `common` / `config` | `BACK-003`, `BACK-008` | `CONCLUIDO` |
 | `BACK-013` | Testes de Integração com PostgreSQL Real (Testcontainers) | Fase 2 (V1.1) | `test` | `BACK-007` | `CONCLUIDO` |
-| `BACK-014` | Gestão de Planos e Cota Gratuita vs. Pro | Fase 3 (V2) | `billing` | `BACK-003`, `BACK-009` | `PENDENTE` |
-| `BACK-015` | Gateway de Pagamento PIX + Cartão (Asaas / Mercado Pago) | Fase 3 (V2) | `billing` | `BACK-014` | `PENDENTE` |
+| `BACK-014` | Gestão de Planos e Cota Gratuita vs. Pro | Fase 3 (V2) | `billing` | `BACK-003`, `BACK-009` | `CONCLUIDO` |
+| `BACK-015` | Gateway de Pagamento PIX + Cartão (Asaas / Mercado Pago) | Fase 3 (V2) | `billing` | `BACK-014` | `CONCLUIDO` |
 | `BACK-016` | Módulo Profissional B2B (Nutricionistas / Personais) | Fase 3 (V2) | `b2b` | `BACK-003`, `BACK-011`, `BACK-015` | `PENDENTE` |
 | `BACK-017` | LGPD, Auditoria e Observabilidade de Produção | Fase 3 (V2) | `common` / `ops` | `BACK-003` | `PENDENTE` |
 
@@ -242,29 +242,31 @@
 ## Fase 3 — Monetização SaaS, B2B e Produção (V2)
 
 ### `BACK-014` — Gestão de Planos e Cota Gratuita vs. Pro (`billing`)
-- **Status:** `PENDENTE`
+- **Status:** `CONCLUIDO`
 - **Prioridade:** Média (V2)
 - **Módulo:** `billing`
 - **Depende de:** `BACK-003`, `BACK-009`
 - **Refinamento recomendado:** Alto (`grill-with-docs` + `to-spec` para regras exatas de limite gratuito vs. Pro e período de carência)
 - **Descrição:** Regras de controle de cota mensal no plano Gratuito (ex.: 1 geração completa grátis com card compartilhável) e liberação ilimitada (encarte semanal, despensa, histórico ilimitado) para assinantes Pro.
 - **Critérios de aceite:**
-  - [ ] Entidade de assinatura/plano e contagem de uso mensal por usuário.
-  - [ ] Bloqueio claro com código de erro específico (`402`/`403` `ProblemDetail`) ao atingir cota do plano gratuito em recursos Pro.
+  - [x] Entidade de assinatura/plano e contagem de uso mensal por usuário.
+  - [x] Bloqueio claro com código de erro específico (`402`/`403` `ProblemDetail`) ao atingir cota do plano gratuito em recursos Pro.
+- **Concluído em:** Migration `V12__create_billing_tables.sql` (`user_subscriptions` + `billing_monthly_usages` com `CHECK (>= 0)` e `UNIQUE (user_id, year_month)`), `BillingProperties` (`rendeprato.billing.*`), `UserSubscription` com carência `PAST_DUE`, expiração defensiva e renovação cumulativa, `BillingService` com `Clock` injetável, locks consistentes `users -> weekly_plans`, `BillingController` (`GET /api/v1/billing/subscription`, `POST /activate-pro` protegido por `ROLE_ADMIN`/`allowSelfServiceProActivation`, `POST /cancel`), `QuotaExceededException` (`402 ProblemDetail` `QUOTA_EXCEEDED`), aplicação de cotas em `plan/`, `recipe/` e `flyer/` (sem consumir cota em cache hit, `422` ou `503`), glossário (`Assinatura` e `Cota Mensal`), spec em `.scratch/back-014-gestao-planos-cota/spec.md` e suíte completa verde (`mvn test`: 82/82).
 
 ---
 
 ### `BACK-015` — Gateway de Pagamento PIX + Cartão (Asaas / Mercado Pago)
-- **Status:** `PENDENTE`
+- **Status:** `CONCLUIDO`
 - **Prioridade:** Média (V2)
 - **Módulo:** `billing`
 - **Depende de:** `BACK-014`
 - **Refinamento recomendado:** Alto (`grill-with-docs` + `to-spec` para escolher Asaas vs. Mercado Pago, assinatura recorrente, idempotência e validação de assinatura de webhook)
 - **Descrição:** Checkout de assinatura B2C (R$ 19,90/mês ou R$ 149/ano), webhooks idempotentes de confirmação/falha/cancelamento e atualização automática do plano do usuário.
 - **Critérios de aceite:**
-  - [ ] Criação de cobrança/assinatura PIX e cartão desacoplada por interface de gateway.
-  - [ ] Endpoint de webhook validando assinatura/segredo do provedor e processando eventos de forma idempotente.
-  - [ ] Testes automatizados simulando aprovação, falha e cancelamento.
+  - [x] Criação de cobrança/assinatura PIX e cartão desacoplada por interface de gateway.
+  - [x] Endpoint de webhook validando assinatura/segredo do provedor e processando eventos de forma idempotente.
+  - [x] Testes automatizados simulando aprovação, falha e cancelamento.
+- **Concluído em:** `V13__create_payment_checkout_and_webhooks.sql`, `PaymentGatewayClient`, `AsaasPaymentGatewayClient`, `PaymentCheckoutService`, `PaymentWebhookService`, `PaymentCheckoutController`, `PaymentWebhookController`, `AsaasPaymentGatewayClientTest`, `PaymentCheckoutServiceTest`, `PaymentWebhookServiceTest`, `PaymentGatewayIntegrationTest` e `PostgresCriticalFlowsIntegrationTest` (`92/92` testes passando em H2 e PostgreSQL 16).
 
 ---
 
